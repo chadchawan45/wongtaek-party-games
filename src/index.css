@@ -120,9 +120,196 @@ button {
 
 /* ==================== APP SHELL & SLIM GLASS NAV ==================== */
 .app-shell {
+  position: relative;
+  isolation: isolate;
   min-block-size: 100dvb;
   display: flex;
   flex-direction: column;
+}
+
+/* ==================== ATMOSPHERIC PARTY BACKDROP ==================== */
+.party-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 75% 48% at 12% 0%, rgba(255, 59, 127, 0.22), transparent 65%),
+    radial-gradient(ellipse 70% 45% at 88% 4%, rgba(255, 183, 3, 0.2), transparent 62%),
+    radial-gradient(ellipse 68% 52% at 50% 100%, rgba(34, 211, 238, 0.16), transparent 68%),
+    var(--bg-deep);
+}
+
+.backdrop-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.036) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.036) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 85% 72% at 50% 35%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 72% at 50% 35%, #000 35%, transparent 100%);
+}
+
+.backdrop-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(78px);
+  opacity: 0.42;
+  will-change: transform;
+}
+
+.backdrop-orb-amber {
+  inline-size: clamp(240px, 34vw, 480px);
+  block-size: clamp(240px, 34vw, 480px);
+  inset-block-start: -8%;
+  inset-inline-end: -6%;
+  background: radial-gradient(circle, rgba(255, 183, 3, 0.55), transparent 70%);
+  animation: orbFloatA 18s ease-in-out infinite alternate;
+}
+
+.backdrop-orb-rose {
+  inline-size: clamp(220px, 32vw, 460px);
+  block-size: clamp(220px, 32vw, 460px);
+  inset-block-start: 28%;
+  inset-inline-start: -10%;
+  background: radial-gradient(circle, rgba(255, 59, 127, 0.48), transparent 70%);
+  animation: orbFloatB 22s ease-in-out infinite alternate;
+}
+
+.backdrop-orb-cyan {
+  inline-size: clamp(240px, 34vw, 500px);
+  block-size: clamp(240px, 34vw, 500px);
+  inset-block-end: -10%;
+  inset-inline-end: 8%;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.42), transparent 70%);
+  animation: orbFloatA 25s ease-in-out infinite alternate-reverse;
+}
+
+.backdrop-suit {
+  position: absolute;
+  opacity: 0.08;
+  filter: drop-shadow(0 0 18px currentColor);
+}
+
+.backdrop-suit-1 {
+  inline-size: clamp(68px, 7vw, 118px);
+  inset-block-start: 16%;
+  inset-inline-start: 3.5%;
+  color: #ffd166;
+  transform: rotate(-16deg);
+  animation: suitDrift 16s ease-in-out infinite alternate;
+}
+
+.backdrop-suit-2 {
+  inline-size: clamp(64px, 6.5vw, 108px);
+  inset-block-start: 24%;
+  inset-inline-end: 3.5%;
+  color: #ff5c93;
+  transform: rotate(15deg);
+  animation: suitDrift 19s ease-in-out infinite alternate-reverse;
+}
+
+.backdrop-suit-3 {
+  inline-size: clamp(58px, 6vw, 98px);
+  inset-block-end: 18%;
+  inset-inline-start: 4.5%;
+  color: #22d3ee;
+  transform: rotate(12deg);
+  animation: suitDrift 21s ease-in-out infinite alternate;
+}
+
+.backdrop-suit-4 {
+  inline-size: clamp(66px, 7vw, 114px);
+  inset-block-end: 14%;
+  inset-inline-end: 4%;
+  color: #a855f7;
+  transform: rotate(-14deg);
+  animation: suitDrift 17s ease-in-out infinite alternate-reverse;
+}
+
+.backdrop-sparkle {
+  position: absolute;
+  opacity: 0.28;
+  filter: drop-shadow(0 0 10px currentColor);
+}
+
+.backdrop-sparkle-1 {
+  inline-size: 18px;
+  inset-block-start: 12%;
+  inset-inline-start: 14%;
+  color: #ffd166;
+  animation: sparklePulse 5s ease-in-out infinite;
+}
+
+.backdrop-sparkle-2 {
+  inline-size: 14px;
+  inset-block-start: 56%;
+  inset-inline-end: 10%;
+  color: #22d3ee;
+  animation: sparklePulse 6.5s ease-in-out infinite 1.4s;
+}
+
+.backdrop-sparkle-3 {
+  inline-size: 16px;
+  inset-block-end: 26%;
+  inset-inline-start: 11%;
+  color: #ff7ab0;
+  animation: sparklePulse 7.2s ease-in-out infinite 2.6s;
+}
+
+@media (max-width: 56em) {
+  .backdrop-suit {
+    opacity: 0.045;
+  }
+}
+
+@keyframes orbFloatA {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(-26px, 28px, 0) scale(1.08);
+  }
+}
+
+@keyframes orbFloatB {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(32px, -24px, 0) scale(1.1);
+  }
+}
+
+@keyframes suitDrift {
+  0% {
+    transform: translateY(0) rotate(-14deg);
+  }
+  100% {
+    transform: translateY(-18px) rotate(-6deg);
+  }
+}
+
+@keyframes sparklePulse {
+  0%,
+  100% {
+    opacity: 0.16;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop-orb,
+  .backdrop-suit,
+  .backdrop-sparkle {
+    animation: none;
+  }
 }
 
 .top-nav {

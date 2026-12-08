@@ -12,6 +12,7 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { InfoPages, type InfoPageId } from './components/InfoPages';
 import { PlayersModal } from './components/PlayersModal';
 import { PunishmentModal } from './components/PunishmentModal';
+import { PartyBackdrop } from './components/PartyBackdrop';
 import { PunishmentIcon } from './components/PartyGraphics';
 import { RoomGate } from './components/RoomGate';
 import { RoomShell } from './components/RoomShell';
@@ -152,6 +153,7 @@ const PartyAppShell: React.FC = () => {
 
   return (
     <div className="app-shell">
+      <PartyBackdrop />
       <header className="top-nav">
         <div className="top-nav-inner">
           {!isAtHome && !inActiveRoom ? (
