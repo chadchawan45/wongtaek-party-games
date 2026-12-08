@@ -1,11 +1,12 @@
 import React from 'react';
-import { ChevronRight, Crown, Megaphone, Users } from 'lucide-react';
+import { ChevronDown, Crown, Megaphone, Play, Smartphone, Users } from 'lucide-react';
 import type { GameId } from '../types/party';
 import type { InfoPageId } from './InfoPages';
 import { useParty } from '../context/PartyContext';
 import { useVip } from '../context/VipContext';
 import { PunishmentIcon } from './PartyGraphics';
 import { AdSlot } from './AdSlot';
+import { GamePreviewShowcase } from './GamePreviewShowcase';
 import { soundEngine } from '../utils/sound';
 
 interface GameHubProps {
@@ -84,6 +85,12 @@ export const GameHub: React.FC<GameHubProps> = ({
     onSelectGame(id);
   };
 
+  const scrollToPreviews = () => {
+    soundEngine.playTap();
+    const el = document.getElementById('game-previews');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
     <div className="hub">
       {siteConfig.announcement ? (
@@ -93,73 +100,83 @@ export const GameHub: React.FC<GameHubProps> = ({
         </div>
       ) : null}
 
-      {/* Quick table setup */}
-      <div className="hub-setup">
-        <button type="button" className="setup-chip" onClick={onOpenPlayers}>
-          <Users size={16} aria-hidden="true" />
-          <span>{players.length} คนในวง</span>
-        </button>
-        <button type="button" className="setup-chip" onClick={onOpenPunishment}>
-          <PunishmentIcon preset={punishment.preset} size={16} />
-          <span className="setup-chip-text">{activePunishmentText}</span>
-        </button>
-      </div>
-
-      {/* Two Illustrated Flagship Feature Cards */}
-      <div className="hub-feature-grid">
-        <button type="button" className="feature-card feature-kings" onClick={() => launch('ohana')}>
-          <span className="feature-art-wrap">
-            <img
-              src="/art/kings-cup.jpg"
-              alt=""
-              width={72}
-              height={72}
-              className="feature-art-img"
-            />
-          </span>
-          <span className="feature-body">
-            <span className="feature-kicker">
+      {/* PROMINENT TOP HERO START SECTION */}
+      <section className="hub-hero-start" aria-label="เริ่มเกมทันที">
+        <div className="hub-hero-top">
+          <img
+            src="/art/kings-cup.jpg"
+            alt=""
+            width={76}
+            height={76}
+            className="hub-hero-art"
+          />
+          <div className="hub-hero-copy">
+            <span className="feature-kicker hub-hero-kicker">
               <Crown size={12} aria-hidden="true" />
-              เกมฮิตประจำวง
+              รวม 7 เกมปาร์ตี้ภาษาไทย · เล่นฟรีไม่ต้องโหลดแอป
             </span>
-            <span className="feature-title">ไพ่วงแตก (King&apos;s Cup)</span>
-            <span className="feature-hint">จั่วไพ่ 52 ใบ ทำตามกติกา A–K สุดปั่น</span>
-          </span>
-          <ChevronRight size={22} aria-hidden="true" className="feature-chevron" />
-        </button>
+            <h1 className="hub-hero-title">เปิดวงแตก เริ่มเกมได้ทันที!</h1>
+            <p className="hub-hero-sub">
+              เลือกเล่นรวมกันบนเครื่องเดียว หรือเปิดห้อง 4 หลักซิงก์สดบนมือถือเพื่อนทุกคน
+            </p>
+          </div>
+        </div>
 
-        <button
-          type="button"
-          className="feature-card feature-room"
-          onClick={() => {
-            soundEngine.playTap();
-            onOpenRoomMode();
-          }}
-        >
-          <span className="feature-art-wrap">
-            <img
-              src="/art/multi-room.jpg"
-              alt=""
-              width={72}
-              height={72}
-              className="feature-art-img"
-            />
-          </span>
-          <span className="feature-body">
-            <span className="feature-kicker">
-              <span className="live-dot" aria-hidden="true" />
-              ออนไลน์ 4 หลัก
+        {/* BIG START GAME BUTTONS */}
+        <div className="hub-hero-actions">
+          <button
+            type="button"
+            className="btn btn-primary btn-hero"
+            onClick={() => launch('ohana')}
+          >
+            <Play size={22} aria-hidden="true" />
+            <span className="btn-hero-text">
+              <strong>เริ่มเล่นเกมเลย</strong>
+              <small>ไพ่วงแตก (King&apos;s Cup) · จั่วไพ่ 52 ใบ</small>
             </span>
-            <span className="feature-title">เล่นหลายเครื่อง</span>
-            <span className="feature-hint">ใส่เลขห้อง เล่นร่วมกันบนมือถือทุกคน</span>
-          </span>
-          <ChevronRight size={22} aria-hidden="true" className="feature-chevron" />
-        </button>
-      </div>
+          </button>
 
-      {/* 2-Column Illustrated Party Games Grid */}
+          <button
+            type="button"
+            className="btn btn-cyan btn-hero"
+            onClick={() => {
+              soundEngine.playTap();
+              onOpenRoomMode();
+            }}
+          >
+            <Smartphone size={21} aria-hidden="true" />
+            <span className="btn-hero-text">
+              <strong>
+                <span className="live-dot live-dot-inline" aria-hidden="true" /> เปิดห้องเล่นหลายเครื่อง
+              </strong>
+              <small>ใส่เลข 4 หลัก / สแกน QR เล่นพร้อมกัน</small>
+            </span>
+          </button>
+        </div>
+
+        {/* Compact Quick Table Setup + Jump to Previews */}
+        <div className="hub-hero-bar">
+          <div className="hub-setup">
+            <button type="button" className="setup-chip" onClick={onOpenPlayers}>
+              <Users size={16} aria-hidden="true" />
+              <span>{players.length} คนในวง</span>
+            </button>
+            <button type="button" className="setup-chip" onClick={onOpenPunishment}>
+              <PunishmentIcon preset={punishment.preset} size={16} />
+              <span className="setup-chip-text">{activePunishmentText}</span>
+            </button>
+          </div>
+
+          <button type="button" className="hub-preview-jump" onClick={scrollToPreviews}>
+            <span>เลื่อนดูพรีวิวทั้ง 7 เกม</span>
+            <ChevronDown size={15} aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+
+      {/* 2-Column Mobile / 3-Column Desktop Illustrated Party Games Grid */}
       <div className="hub-section-row">
-        <h2 className="hub-section-title">เกมวงเหล้าทั้งหมด</h2>
+        <h2 className="hub-section-title">เลือกเกมอื่นๆ ในวง</h2>
         <span className="hub-section-count">6 เกม</span>
       </div>
 
@@ -191,6 +208,18 @@ export const GameHub: React.FC<GameHubProps> = ({
           </li>
         ))}
       </ul>
+
+      {/* INTERACTIVE 7-GAME PREVIEW SHOWCASE FOR SCROLLERS */}
+      <div id="game-previews" style={{ scrollMarginTop: '4.5rem' }}>
+        <GamePreviewShowcase
+          onSelectGame={launch}
+          onOpenRoomMode={() => {
+            soundEngine.playTap();
+            onOpenRoomMode();
+          }}
+        />
+      </div>
+
       <AdSlot slot={(import.meta.env.VITE_ADSENSE_SLOT_HOME as string | undefined) ?? ''} />
 
       {/* Official Site Footer */}
