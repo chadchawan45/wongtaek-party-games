@@ -1917,6 +1917,300 @@ dialog.party-dialog::backdrop {
   background: linear-gradient(135deg, rgba(255, 183, 3, 0.16), rgba(168, 85, 247, 0.2));
 }
 
+/* ==================== COMPACT LOBBY AD SLOT ==================== */
+.sponsor-slot-wrap.is-compact .sponsor-banner-card.has-media {
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+
+.sponsor-slot-wrap.is-compact .sponsor-banner-media {
+  aspect-ratio: auto;
+  min-block-size: 96px;
+}
+
+.sponsor-slot-wrap.is-compact .sponsor-banner-body {
+  padding: 0.65rem 0.85rem;
+  gap: 0.22rem;
+}
+
+.sponsor-slot-wrap.is-compact .sponsor-banner-title {
+  font-size: 0.94rem;
+}
+
+.sponsor-slot-wrap.is-compact .sponsor-banner-sub {
+  font-size: 0.78rem;
+}
+
+.sponsor-slot-wrap.is-compact .sponsor-banner-cta {
+  padding: 0.28rem 0.65rem;
+  font-size: 0.76rem;
+}
+
+@media (min-width: 640px) {
+  .sponsor-slot-wrap.is-compact .sponsor-banner-card.has-media {
+    grid-template-columns: 168px minmax(0, 1fr);
+  }
+}
+
+/* ==================== FORMAT 1: STICKY IN-GAME MINI BANNER ==================== */
+.app-shell.has-sticky-ad .main-stage {
+  padding-block-end: calc(5.4rem + env(safe-area-inset-bottom, 0px));
+}
+
+.sticky-game-ad {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 42;
+  padding: 0.45rem 0.7rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
+  background: rgba(11, 8, 22, 0.92);
+  border-block-start: 1px solid rgba(255, 183, 3, 0.28);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 -10px 26px rgba(0, 0, 0, 0.45);
+}
+
+.sticky-game-ad-inner {
+  max-inline-size: 760px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sticky-game-ad-link {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-decoration: none;
+  color: var(--text-primary);
+  padding: 0.22rem 0.35rem;
+  border-radius: var(--radius-sm);
+  transition: background-color 0.15s ease;
+}
+
+.sticky-game-ad-link:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.sticky-game-ad-thumb {
+  flex: 0 0 auto;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.sticky-game-ad-thumb.is-fallback {
+  display: grid;
+  place-items: center;
+  color: #ffd166;
+  background: linear-gradient(135deg, rgba(255, 183, 3, 0.22), rgba(168, 85, 247, 0.28));
+}
+
+.sticky-game-ad-text {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  display: grid;
+  gap: 0.1rem;
+}
+
+.sticky-game-ad-badge {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #ffd166;
+  line-height: 1.1;
+}
+
+.sticky-game-ad-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sticky-game-ad-cta {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.32rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #67e8f9;
+  background: rgba(34, 211, 238, 0.14);
+  border: 1px solid rgba(34, 211, 238, 0.42);
+}
+
+.sticky-game-ad-vip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.36rem 0.56rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 183, 3, 0.38);
+  background: rgba(255, 183, 3, 0.12);
+  color: #ffd166;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.sticky-game-ad-vip:hover {
+  background: rgba(255, 183, 3, 0.24);
+}
+
+/* ==================== FORMAT 2: INTERSTITIAL BREAK DIALOG ==================== */
+dialog.interstitial-ad-dialog {
+  max-inline-size: min(460px, calc(100vw - 1.5rem));
+  padding: 0;
+  border: 1px solid rgba(255, 183, 3, 0.35);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(168, 85, 247, 0.22), transparent 55%),
+    linear-gradient(160deg, #17122b, #0e0a1d);
+}
+
+dialog.interstitial-ad-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.interstitial-ad-dialog::backdrop {
+  background: rgba(6, 4, 14, 0.82);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.interstitial-ad-shell {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem;
+}
+
+.interstitial-ad-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.interstitial-ad-countdown {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.interstitial-ad-card {
+  display: grid;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  text-decoration: none;
+  color: var(--text-primary);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.interstitial-ad-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(34, 211, 238, 0.5);
+}
+
+.interstitial-ad-media {
+  aspect-ratio: 16 / 9;
+  background: rgba(9, 7, 20, 0.9);
+  overflow: hidden;
+}
+
+.interstitial-ad-media.is-placeholder {
+  display: grid;
+  place-items: center;
+  color: #ffd166;
+  background: linear-gradient(135deg, rgba(255, 183, 3, 0.18), rgba(168, 85, 247, 0.25));
+}
+
+.interstitial-ad-img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.interstitial-ad-copy {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.95rem 1rem 1rem;
+}
+
+.interstitial-ad-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  line-height: 1.3;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.interstitial-ad-sub {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.interstitial-ad-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.interstitial-ad-vip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.48rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 183, 3, 0.28);
+  background: rgba(255, 183, 3, 0.08);
+  color: #ffd166;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.interstitial-ad-vip-btn:hover {
+  background: rgba(255, 183, 3, 0.16);
+}
+
+.admin-ad-settings-list {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.admin-ad-toggle-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+
+.admin-ad-toggle-card input {
+  flex: 0 0 auto;
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  margin-block-start: 0.15rem;
+  accent-color: var(--accent-amber);
+}
+
 .info-article {
   display: grid;
   gap: 0.85rem;

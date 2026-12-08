@@ -1290,11 +1290,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
       ) : null}
 
       {/* TAB 5: AD BANNERS & AFFILIATES */}
-      {activeTab === 'ads' ? (
+      {activeTab === 'ads' && overview ? (
         <AdminAdManagerTab
-          adBanners={overview?.adBanners ?? []}
-          activeAdBanners={overview?.stats.activeAdBanners ?? 0}
-          totalAdClicks={overview?.stats.totalAdClicks ?? 0}
+          adBanners={overview.adBanners}
+          activeAdBanners={overview.stats.activeAdBanners}
+          totalAdClicks={overview.stats.totalAdClicks}
+          siteConfig={overview.config}
           onRefresh={async () => {
             await Promise.all([loadOverview(), refreshPublicBootstrap()]);
           }}

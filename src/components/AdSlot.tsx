@@ -1,44 +1,32 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Crown, ExternalLink } from 'lucide-react';
 import { useVip } from '../context/VipContext';
+import { trackBannerClick } from '../utils/adTracking';
 import { soundEngine } from '../utils/sound';
 
 interface AdSlotProps {
-  placement?: 'home' | 'info';
+  placement?: 'home' | 'game' | 'info';
   slot?: string;
+  roomIsVip?: boolean;
+  compact?: boolean;
 }
 
 const ADSENSE_CLIENT = (import.meta.env.VITE_ADSENSE_CLIENT as string | undefined) ?? '';
 
-function trackBannerClick(id: string): void {
-  const payload = JSON.stringify({ id });
-  try {
-    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
-      const blob = new Blob([payload], { type: 'application/json' });
-      if (navigator.sendBeacon('/api/public/ad-click', blob)) {
-        return;
-      }
-    }
-  } catch {
-    // Fallback to fetch below
-  }
-  void fetch('/api/public/ad-click', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: payload,
-    keepalive: true,
-  }).catch(() => {
-    // Never block link navigation on analytics errors
-  });
-}
-
 /**
  * VIP-aware Sponsor / Affiliate banner slot with Google AdSense fallback.
- * Automatically renders nothing for VIP users.
+ * Automatically renders nothing for VIP users (or VIP rooms when configured).
  */
-export const AdSlot: React.FC<AdSlotProps> = ({ placement = 'home', slot = '' }) => {
-  const { isVip, adBanners, openVipModal } = useVip();
+export const AdSlot: React.FC<AdSlotProps> = ({
+  placement = 'home',
+  slot = '',
+  roomIsVip = false,
+  compact = false,
+}) => {
+  const { isVip, siteConfig, adBanners, openVipModal } = useVip();
   const pushedRef = useRef(false);
+
+  const suppressedByVip = isVip || Boolean(roomIsVip && siteConfig.adHideForRoomVip);
 
   const matchingBanners = useMemo(
     () => adBanners.filter((b) => b.placement === 'all' || b.placement === placement),
@@ -46,7 +34,7 @@ export const AdSlot: React.FC<AdSlotProps> = ({ placement = 'home', slot = '' })
   );
 
   const shouldShowAdSense =
-    !isVip && matchingBanners.length === 0 && Boolean(ADSENSE_CLIENT) && Boolean(slot);
+    !suppressedByVip && matchingBanners.length === 0 && Boolean(ADSENSE_CLIENT) && Boolean(slot);
 
   useEffect(() => {
     if (!shouldShowAdSense || pushedRef.current) return;
@@ -60,21 +48,31 @@ export const AdSlot: React.FC<AdSlotProps> = ({ placement = 'home', slot = '' })
     }
   }, [shouldShowAdSense]);
 
-  if (isVip) {
+  if (suppressedByVip) {
     return null;
   }
 
   if (matchingBanners.length > 0) {
+    const visibleBanners = compact ? matchingBanners.slice(0, 1) : matchingBanners;
     return (
-      <aside className="sponsor-slot-wrap" aria-label="ผู้สนับสนุนและโปรโมชันแนะนำ">
+      <aside
+        className={`sponsor-slot-wrap ${compact ? 'is-compact' : ''}`}
+        aria-label="ผู้สนับสนุนและโปรโมชันแนะนำ"
+      >
         <div className="sponsor-slot-header">
-          <span className="sponsor-slot-eyebrow">โปรโมชัน &amp; ผู้สนับสนุน</span>
+          <span className="sponsor-slot-eyebrow">
+            {compact ? 'ระหว่างรอเพื่อนเข้าห้อง · โปรโมชันแนะนำ' : 'โปรโมชัน & ผู้สนับสนุน'}
+          </span>
           <button
             type="button"
             className="sponsor-hide-vip-btn"
             onClick={() => {
               soundEngine.playTap();
-              openVipModal('อัปเกรด VIP เพื่อปิดป้ายโฆษณาทั้งหมดและปลดล็อกทุกเกมแบบจัดเต็ม!');
+              openVipModal(
+                roomIsVip === false && compact
+                  ? 'ให้หัวห้องปลดล็อก VIP เพื่อปิดโฆษณาให้ทุกคนในห้อง และเพิ่มสมาชิกได้ถึง 16 คน!'
+                  : 'อัปเกรด VIP เพื่อปิดป้ายโฆษณาทั้งหมดและปลดล็อกทุกเกมแบบจัดเต็ม!'
+              );
             }}
           >
             <Crown size={12} aria-hidden="true" />
@@ -83,9 +81,9 @@ export const AdSlot: React.FC<AdSlotProps> = ({ placement = 'home', slot = '' })
         </div>
 
         <div
-          className={`sponsor-banner-grid ${matchingBanners.length === 1 ? 'is-single' : ''}`}
+          className={`sponsor-banner-grid ${visibleBanners.length === 1 ? 'is-single' : ''}`}
         >
-          {matchingBanners.map((banner) => (
+          {visibleBanners.map((banner) => (
             <a
               key={banner.id}
               href={banner.targetUrl}

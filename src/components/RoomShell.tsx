@@ -17,6 +17,7 @@ import type { RoomGameId } from '../types/room';
 import { PlayerAvatar, PunishmentIcon } from './PartyGraphics';
 import { soundEngine } from '../utils/sound';
 import { NativeDialog } from './NativeDialog';
+import { AdSlot } from './AdSlot';
 import { RoomInviteDialog } from './RoomInviteDialog';
 import { RoomOhanaGame } from '../room-games/RoomOhanaGame';
 import { RoomSpyfallGame } from '../room-games/RoomSpyfallGame';
@@ -55,7 +56,7 @@ export const RoomShell: React.FC = () => {
     activePunishmentText,
   } = useRoom();
 
-  const { openVipModal } = useVip();
+  const { siteConfig, openVipModal } = useVip();
 
   const [inviteOpen, setInviteOpen] = useState(false);
   const [punishmentOpen, setPunishmentOpen] = useState(false);
@@ -217,6 +218,10 @@ export const RoomShell: React.FC = () => {
               })}
             </div>
           </section>
+
+          {siteConfig.adLobbyEnabled ? (
+            <AdSlot placement="game" roomIsVip={room.isVip} compact />
+          ) : null}
 
           <div className="hub-section-row">
             <h2 className="hub-section-title">

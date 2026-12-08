@@ -153,7 +153,7 @@ function sanitizeAdImageUrl(raw: string): { ok: boolean; value: string; message?
 }
 
 function normalizePlacement(raw: unknown): AdBannerPlacement {
-  if (raw === 'home' || raw === 'info' || raw === 'all') return raw;
+  if (raw === 'home' || raw === 'game' || raw === 'info' || raw === 'all') return raw;
   return 'all';
 }
 
@@ -482,6 +482,25 @@ export class AdminStore {
           ? patch.walletLabel.trim().slice(0, 60)
           : cur.walletLabel,
       plans: patch.plans ? sanitizePlans(patch.plans, cur.plans) : cur.plans,
+      adStickyInGame:
+        typeof patch.adStickyInGame === 'boolean' ? patch.adStickyInGame : cur.adStickyInGame,
+      adInterstitialEnabled:
+        typeof patch.adInterstitialEnabled === 'boolean'
+          ? patch.adInterstitialEnabled
+          : cur.adInterstitialEnabled,
+      adInterstitialCooldownSec: clampInt(
+        patch.adInterstitialCooldownSec,
+        cur.adInterstitialCooldownSec,
+        15,
+        1800
+      ),
+      adInterstitialSkipSec: clampInt(patch.adInterstitialSkipSec, cur.adInterstitialSkipSec, 1, 10),
+      adLobbyEnabled:
+        typeof patch.adLobbyEnabled === 'boolean' ? patch.adLobbyEnabled : cur.adLobbyEnabled,
+      adHideForRoomVip:
+        typeof patch.adHideForRoomVip === 'boolean'
+          ? patch.adHideForRoomVip
+          : cur.adHideForRoomVip,
     };
 
     if (secretsPatch && typeof secretsPatch === 'object') {

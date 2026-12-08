@@ -27,6 +27,13 @@ export interface SiteConfig {
   walletReceiverName: string;
   walletLabel: string;
   plans: VipPlanConfig[];
+  // In-game ad formats (all auto-hidden for VIP)
+  adStickyInGame: boolean;
+  adInterstitialEnabled: boolean;
+  adInterstitialCooldownSec: number;
+  adInterstitialSkipSec: number;
+  adLobbyEnabled: boolean;
+  adHideForRoomVip: boolean;
 }
 
 /** Stored strictly server-side and exposed only to authenticated /admin */
@@ -113,7 +120,7 @@ export interface LiveRoomSummary {
   lastActivityAt: number;
 }
 
-export type AdBannerPlacement = 'all' | 'home' | 'info';
+export type AdBannerPlacement = 'all' | 'home' | 'game' | 'info';
 
 export interface PublicAdBanner {
   id: string;
@@ -217,6 +224,12 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   walletReceiverName: '',
   walletLabel: 'TrueMoney Wallet / พร้อมเพย์',
   plans: DEFAULT_VIP_PLANS,
+  adStickyInGame: true,
+  adInterstitialEnabled: true,
+  adInterstitialCooldownSec: 240,
+  adInterstitialSkipSec: 4,
+  adLobbyEnabled: true,
+  adHideForRoomVip: true,
 };
 
 export const DEFAULT_PAYMENT_SECRETS: PaymentSecretsConfig = {

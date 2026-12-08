@@ -605,7 +605,10 @@ async function processApi(
         imageUrl: typeof body.imageUrl === 'string' ? body.imageUrl : '',
         targetUrl: typeof body.targetUrl === 'string' ? body.targetUrl : '',
         placement:
-          body.placement === 'home' || body.placement === 'info' || body.placement === 'all'
+          body.placement === 'home' ||
+          body.placement === 'game' ||
+          body.placement === 'info' ||
+          body.placement === 'all'
             ? (body.placement as AdBannerPlacement)
             : 'all',
         active: typeof body.active === 'boolean' ? body.active : true,
@@ -632,7 +635,10 @@ async function processApi(
           imageUrl: typeof body.imageUrl === 'string' ? body.imageUrl : undefined,
           targetUrl: typeof body.targetUrl === 'string' ? body.targetUrl : undefined,
           placement:
-            body.placement === 'home' || body.placement === 'info' || body.placement === 'all'
+            body.placement === 'home' ||
+            body.placement === 'game' ||
+            body.placement === 'info' ||
+            body.placement === 'all'
               ? (body.placement as AdBannerPlacement)
               : undefined,
           active: typeof body.active === 'boolean' ? body.active : undefined,

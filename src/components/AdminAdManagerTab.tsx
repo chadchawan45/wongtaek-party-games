@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   Check,
   Crown,
+  Eye,
   ExternalLink,
   ImagePlus,
   Megaphone,
@@ -11,23 +12,28 @@ import {
   Play,
   Plus,
   RotateCcw,
+  Save,
+  Sliders,
   Trash2,
   X,
 } from 'lucide-react';
-import type { AdBannerPlacement, AdBannerRecord } from '../types/admin';
+import type { AdBannerPlacement, AdBannerRecord, PublicAdBanner, SiteConfig } from '../types/admin';
+import { InGameInterstitialAd } from './InGameInterstitialAd';
 import { soundEngine } from '../utils/sound';
 
 interface AdminAdManagerTabProps {
   adBanners: AdBannerRecord[];
   activeAdBanners: number;
   totalAdClicks: number;
+  siteConfig: SiteConfig;
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
 }
 
 const PLACEMENT_LABELS: Record<AdBannerPlacement, string> = {
-  all: 'ทุกหน้า (หน้าแรก + คู่มือ)',
+  all: 'ทุกจุด (หน้าแรก + คู่มือ + ในเกม & ล็อบบี้)',
   home: 'เฉพาะหน้าแรก',
+  game: 'เฉพาะในเกม & ล็อบบี้ห้อง',
   info: 'เฉพาะหน้าคู่มือ & ข้อมูล',
 };
 
@@ -93,6 +99,7 @@ export const AdminAdManagerTab: React.FC<AdminAdManagerTabProps> = ({
   adBanners,
   activeAdBanners,
   totalAdClicks,
+  siteConfig,
   onRefresh,
   onToast,
 }) => {
@@ -109,7 +116,68 @@ export const AdminAdManagerTab: React.FC<AdminAdManagerTabProps> = ({
   const [uploading, setUploading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // In-game ad format controls (3 modes + Room VIP rule)
+  const [stickyInGame, setStickyInGame] = useState(siteConfig.adStickyInGame);
+  const [interstitialEnabled, setInterstitialEnabled] = useState(siteConfig.adInterstitialEnabled);
+  const [interstitialCooldownSec, setInterstitialCooldownSec] = useState(
+    siteConfig.adInterstitialCooldownSec
+  );
+  const [interstitialSkipSec, setInterstitialSkipSec] = useState(siteConfig.adInterstitialSkipSec);
+  const [lobbyEnabled, setLobbyEnabled] = useState(siteConfig.adLobbyEnabled);
+  const [hideForRoomVip, setHideForRoomVip] = useState(siteConfig.adHideForRoomVip);
+  const [savingInGameCfg, setSavingInGameCfg] = useState(false);
+  const [previewInterstitial, setPreviewInterstitial] = useState<PublicAdBanner | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleSaveInGameSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingInGameCfg(true);
+    try {
+      const res = await fetch('/api/admin/config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          config: {
+            adStickyInGame: stickyInGame,
+            adInterstitialEnabled: interstitialEnabled,
+            adInterstitialCooldownSec: interstitialCooldownSec,
+            adInterstitialSkipSec: interstitialSkipSec,
+            adLobbyEnabled: lobbyEnabled,
+            adHideForRoomVip: hideForRoomVip,
+          },
+        }),
+      });
+      if (res.ok) {
+        soundEngine.playSuccess();
+        onToast('บันทึกการตั้งค่าโฆษณาระหว่างเล่นเรียบร้อยแล้ว');
+        await onRefresh();
+      } else {
+        onToast('บันทึกการตั้งค่าไม่สำเร็จ');
+      }
+    } finally {
+      setSavingInGameCfg(false);
+    }
+  };
+
+  const openInterstitialPreview = () => {
+    soundEngine.playTap();
+    const firstGameBanner =
+      adBanners.find((b) => b.active && (b.placement === 'all' || b.placement === 'game')) ??
+      adBanners[0];
+    setPreviewInterstitial(
+      firstGameBanner ?? {
+        id: 'preview',
+        title: 'ตัวอย่างการ์ดคั่นเกม — โปรโมชันสายปาร์ตี้',
+        subtitle: 'เมื่อคุณเพิ่มป้ายแบนเนอร์ด้านล่าง ระบบจะดึงรูปและลิงก์ของคุณมาแสดงตรงนี้อัตโนมัติ',
+        badgeText: 'สปอนเซอร์',
+        ctaText: 'ดูโปรโมชัน',
+        imageUrl: '/art/party-wheel.jpg',
+        targetUrl: 'https://wongtaek-party-games.onrender.com/',
+        placement: 'all',
+      }
+    );
+  };
 
   const resetForm = () => {
     setEditingId(null);
@@ -273,6 +341,133 @@ export const AdminAdManagerTab: React.FC<AdminAdManagerTabProps> = ({
         </div>
       </div>
 
+      {/* In-Game 3-Format Ad Controls */}
+      <form
+        onSubmit={(e) => void handleSaveInGameSettings(e)}
+        className="surface-card"
+        style={{ display: 'grid', gap: '0.8rem' }}
+      >
+        <div className="hub-section-row">
+          <h2 className="hub-section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+            <Sliders size={17} color="#22d3ee" aria-hidden="true" />
+            <span>ตั้งค่าโฆษณาระหว่างเล่น (3 รูปแบบ)</span>
+          </h2>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={openInterstitialPreview}
+          >
+            <Eye size={14} aria-hidden="true" />
+            <span>พรีวิวการ์ดคั่นเกม</span>
+          </button>
+        </div>
+
+        <div className="admin-ad-settings-list">
+          <label className="admin-ad-toggle-card">
+            <div style={{ display: 'grid', gap: '0.15rem' }}>
+              <strong style={{ fontSize: '0.92rem' }}>
+                แบบที่ 1: แถบแบนเนอร์เล็กด้านล่างจอระหว่างเล่นเกม
+              </strong>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                แสดงแถบบางๆ ขอบล่างไม่บังปุ่มเกม และวนสลับป้ายอัตโนมัติทุก 30 วินาที
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={stickyInGame}
+              onChange={(e) => setStickyInGame(e.target.checked)}
+            />
+          </label>
+
+          <label className="admin-ad-toggle-card">
+            <div style={{ display: 'grid', gap: '0.15rem' }}>
+              <strong style={{ fontSize: '0.92rem' }}>
+                แบบที่ 2: การ์ดโฆษณาคั่นจังหวะพัก / เปลี่ยนเกม (กดข้ามได้)
+              </strong>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                แสดงเฉพาะตอนจบเกม/เปลี่ยนเกม ไม่ขัดจังหวะระหว่างนับถอยหลังหรือกำลังลุ้น
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={interstitialEnabled}
+              onChange={(e) => setInterstitialEnabled(e.target.checked)}
+            />
+          </label>
+
+          {interstitialEnabled ? (
+            <div className="admin-form-grid" style={{ paddingInline: '0.2rem' }}>
+              <div className="validated-field">
+                <label htmlFor="ad-cooldown-sec" className="admin-field-label">
+                  ความถี่ขั้นต่ำการ์ดคั่นเกม (วินาที · แนะนำ 180–300 วิ)
+                </label>
+                <input
+                  id="ad-cooldown-sec"
+                  type="number"
+                  min={15}
+                  max={1800}
+                  className="text-input"
+                  value={interstitialCooldownSec}
+                  onChange={(e) => setInterstitialCooldownSec(Number(e.target.value) || 240)}
+                />
+              </div>
+
+              <div className="validated-field">
+                <label htmlFor="ad-skip-sec" className="admin-field-label">
+                  นับถอยหลังก่อนกดข้าม (วินาที · แนะนำ 3–5 วิ)
+                </label>
+                <input
+                  id="ad-skip-sec"
+                  type="number"
+                  min={1}
+                  max={10}
+                  className="text-input"
+                  value={interstitialSkipSec}
+                  onChange={(e) => setInterstitialSkipSec(Number(e.target.value) || 4)}
+                />
+              </div>
+            </div>
+          ) : null}
+
+          <label className="admin-ad-toggle-card">
+            <div style={{ display: 'grid', gap: '0.15rem' }}>
+              <strong style={{ fontSize: '0.92rem' }}>
+                แบบที่ 3: ป้ายสปอนเซอร์หน้าล็อบบี้รอเพื่อนเข้าห้อง 4 หลัก
+              </strong>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                แสดงป้ายโปรโมชันขนาดกะทัดรัดระหว่างที่เพื่อนกำลังสแกน QR เข้าห้อง
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={lobbyEnabled}
+              onChange={(e) => setLobbyEnabled(e.target.checked)}
+            />
+          </label>
+
+          <label className="admin-ad-toggle-card">
+            <div style={{ display: 'grid', gap: '0.15rem' }}>
+              <strong style={{ fontSize: '0.92rem' }}>
+                หัวห้องเป็น VIP = ซ่อนโฆษณาให้ทุกคนในห้องอัตโนมัติ
+              </strong>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                ช่วยจูงใจให้กลุ่มเพื่อนลงขันซื้อ VIP ห้องเดียวแล้วเล่นลื่นไม่มีโฆษณาทั้งวง
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={hideForRoomVip}
+              onChange={(e) => setHideForRoomVip(e.target.checked)}
+            />
+          </label>
+        </div>
+
+        <button type="submit" className="btn btn-cyan btn-block" disabled={savingInGameCfg}>
+          <Save size={16} aria-hidden="true" />
+          <span>{savingInGameCfg ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่าโฆษณาระหว่างเล่น'}</span>
+        </button>
+      </form>
+
       {/* Create / Edit Banner Form */}
       <form
         onSubmit={(e) => void handleSubmit(e)}
@@ -409,7 +604,8 @@ export const AdminAdManagerTab: React.FC<AdminAdManagerTabProps> = ({
               value={placement}
               onChange={(e) => setPlacement(e.target.value as AdBannerPlacement)}
             >
-              <option value="all">ทุกหน้า (หน้าแรก + คู่มือ)</option>
+              <option value="all">ทุกจุด (หน้าแรก + คู่มือ + ในเกม &amp; ล็อบบี้)</option>
+              <option value="game">เฉพาะในเกม &amp; ล็อบบี้ห้อง</option>
               <option value="home">เฉพาะหน้าแรก</option>
               <option value="info">เฉพาะหน้าคู่มือ &amp; ข้อมูล</option>
             </select>
@@ -608,6 +804,14 @@ export const AdminAdManagerTab: React.FC<AdminAdManagerTabProps> = ({
           </p>
         )}
       </div>
+
+      <InGameInterstitialAd
+        open={Boolean(previewInterstitial)}
+        banner={previewInterstitial}
+        skipSeconds={interstitialSkipSec}
+        previewMode
+        onClose={() => setPreviewInterstitial(null)}
+      />
     </section>
   );
 };

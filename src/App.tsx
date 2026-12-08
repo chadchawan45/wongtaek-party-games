@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Crown, Users, Volume2, VolumeX } from 'lucide-react';
 import { useParty } from './context/PartyContext';
 import { PartyProvider } from './context/PartyProvider';
@@ -6,9 +6,13 @@ import { useRoom } from './context/RoomContext';
 import { RoomProvider } from './context/RoomProvider';
 import { useVip } from './context/VipContext';
 import { VipProvider } from './context/VipProvider';
+import type { PublicAdBanner } from './types/admin';
 import type { GameId } from './types/party';
+import type { RoomGameId } from './types/room';
 import { GameHub } from './components/GameHub';
 import { AdminDashboard } from './components/AdminDashboard';
+import { InGameInterstitialAd } from './components/InGameInterstitialAd';
+import { InGameStickyAd } from './components/InGameStickyAd';
 import { InfoPages, type InfoPageId } from './components/InfoPages';
 import { PlayersModal } from './components/PlayersModal';
 import { PunishmentModal } from './components/PunishmentModal';
@@ -69,7 +73,7 @@ function isVipStorePath(): boolean {
 const PartyAppShell: React.FC = () => {
   const { soundEnabled, toggleSound, punishment, players } = useParty();
   const { room } = useRoom();
-  const { isVip, openVipModal } = useVip();
+  const { isVip, siteConfig, adBanners, openVipModal } = useVip();
 
   const [initialUrlCode] = useState<string>(() => readRoomCodeFromUrl());
   const [infoPage, setInfoPage] = useState<InfoPageId | null>(() => readInfoPageFromPath());
@@ -81,6 +85,12 @@ const PartyAppShell: React.FC = () => {
   const [activeGame, setActiveGame] = useState<GameId>('hub');
   const [playersModalOpen, setPlayersModalOpen] = useState(false);
   const [punishmentModalOpen, setPunishmentModalOpen] = useState(false);
+  const [interstitialBanner, setInterstitialBanner] = useState<PublicAdBanner | null>(null);
+
+  const lastInterstitialAtRef = useRef<number>(0);
+  const interstitialIndexRef = useRef<number>(0);
+  const hasPlayedGameRef = useRef<boolean>(false);
+  const prevRoomGameRef = useRef<RoomGameId | null>(null);
 
   useEffect(() => {
     const onPopState = () => {
@@ -101,6 +111,65 @@ const PartyAppShell: React.FC = () => {
     viewMode === 'local' &&
     activeGame === 'hub';
 
+  const isPlayingLocalGame =
+    !inActiveRoom &&
+    !adminView &&
+    !vipStoreView &&
+    !infoPage &&
+    viewMode === 'local' &&
+    activeGame !== 'hub';
+
+  const isPlayingRoomGame = Boolean(inActiveRoom && room && room.activeGame !== 'lobby');
+  const isPlayingAnyGame = isPlayingLocalGame || isPlayingRoomGame;
+
+  const adsSuppressedByVip =
+    isVip || Boolean(inActiveRoom && room?.isVip && siteConfig.adHideForRoomVip);
+
+  const gameBanners = useMemo(
+    () => adBanners.filter((b) => b.placement === 'all' || b.placement === 'game'),
+    [adBanners]
+  );
+
+  const showStickyInGameAd =
+    isPlayingAnyGame && siteConfig.adStickyInGame && !adsSuppressedByVip && gameBanners.length > 0;
+
+  const maybeShowInterstitial = useCallback(() => {
+    if (!siteConfig.adInterstitialEnabled || adsSuppressedByVip || gameBanners.length === 0) {
+      return;
+    }
+    const now = Date.now();
+    const cooldownMs = Math.max(15, siteConfig.adInterstitialCooldownSec) * 1000;
+    if (lastInterstitialAtRef.current > 0 && now - lastInterstitialAtRef.current < cooldownMs) {
+      return;
+    }
+    lastInterstitialAtRef.current = now;
+    const picked = gameBanners[interstitialIndexRef.current % gameBanners.length];
+    interstitialIndexRef.current += 1;
+    if (picked) {
+      setInterstitialBanner(picked);
+    }
+  }, [
+    siteConfig.adInterstitialEnabled,
+    siteConfig.adInterstitialCooldownSec,
+    adsSuppressedByVip,
+    gameBanners,
+  ]);
+
+  // Trigger interstitial break card smoothly when a synced room finishes or switches games
+  useEffect(() => {
+    const currentRoomGame = room?.activeGame ?? null;
+    const prevRoomGame = prevRoomGameRef.current;
+    prevRoomGameRef.current = currentRoomGame;
+
+    if (prevRoomGame && prevRoomGame !== 'lobby' && currentRoomGame && prevRoomGame !== currentRoomGame) {
+      const id = window.setTimeout(() => {
+        maybeShowInterstitial();
+      }, 0);
+      return () => window.clearTimeout(id);
+    }
+    return undefined;
+  }, [room?.activeGame, maybeShowInterstitial]);
+
   const setUrlPath = (path: string) => {
     try {
       if (window.location.pathname !== path) {
@@ -112,6 +181,7 @@ const PartyAppShell: React.FC = () => {
   };
 
   const goHome = () => {
+    const wasPlayingLocalGame = isPlayingLocalGame;
     setAdminView(false);
     setVipStoreView(false);
     setInfoPage(null);
@@ -119,6 +189,9 @@ const PartyAppShell: React.FC = () => {
     setActiveGame('hub');
     setUrlPath('/');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (wasPlayingLocalGame) {
+      maybeShowInterstitial();
+    }
   };
 
   const openVipStore = () => {
@@ -137,11 +210,18 @@ const PartyAppShell: React.FC = () => {
   };
 
   const openGame = (id: GameId) => {
+    const shouldCheckBreak = hasPlayedGameRef.current && id !== 'hub';
+    if (id !== 'hub') {
+      hasPlayedGameRef.current = true;
+    }
     setInfoPage(null);
     setViewMode('local');
     setActiveGame(id);
     setUrlPath('/');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (shouldCheckBreak) {
+      maybeShowInterstitial();
+    }
   };
 
   const openRoomMode = () => {
@@ -152,7 +232,7 @@ const PartyAppShell: React.FC = () => {
   };
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${showStickyInGameAd ? 'has-sticky-ad' : ''}`}>
       <PartyBackdrop />
       <header className="top-nav">
         <div className="top-nav-inner">
@@ -289,6 +369,25 @@ const PartyAppShell: React.FC = () => {
           </div>
         )}
       </main>
+
+      {showStickyInGameAd ? (
+        <InGameStickyAd
+          banners={gameBanners}
+          onUpgradeVip={() =>
+            openVipModal('อัปเกรด VIP เพื่อปิดโฆษณาระหว่างเล่นทั้งหมดและปลดล็อกทุกเกมแบบจัดเต็ม!')
+          }
+        />
+      ) : null}
+
+      <InGameInterstitialAd
+        open={Boolean(interstitialBanner && !adsSuppressedByVip)}
+        banner={interstitialBanner}
+        skipSeconds={siteConfig.adInterstitialSkipSec}
+        onClose={() => setInterstitialBanner(null)}
+        onUpgradeVip={() =>
+          openVipModal('อัปเกรด VIP เพื่อปิดโฆษณาคั่นเกมทั้งหมด และเพิ่มสมาชิกในห้องได้สูงสุด 16 คน!')
+        }
+      />
 
       <PlayersModal open={playersModalOpen} onClose={() => setPlayersModalOpen(false)} />
       <PunishmentModal open={punishmentModalOpen} onClose={() => setPunishmentModalOpen(false)} />
