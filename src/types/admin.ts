@@ -113,9 +113,30 @@ export interface LiveRoomSummary {
   lastActivityAt: number;
 }
 
+export type AdBannerPlacement = 'all' | 'home' | 'info';
+
+export interface PublicAdBanner {
+  id: string;
+  title: string;
+  subtitle: string;
+  badgeText: string;
+  ctaText: string;
+  imageUrl: string;
+  targetUrl: string;
+  placement: AdBannerPlacement;
+}
+
+export interface AdBannerRecord extends PublicAdBanner {
+  active: boolean;
+  clicks: number;
+  createdAt: string;
+  lastClickedAt: string | null;
+}
+
 export interface PublicBootstrapResponse {
   config: SiteConfig;
   prompts: AdminPromptRecord[];
+  adBanners: PublicAdBanner[];
   autoVerifyEnabled: boolean;
 }
 
@@ -131,6 +152,8 @@ export interface AdminOverviewResponse {
     pendingOrders: number;
     approvedOrders: number;
     totalRevenue: number;
+    activeAdBanners: number;
+    totalAdClicks: number;
   };
   rooms: LiveRoomSummary[];
   vipCodes: VipCodeRecord[];
@@ -139,6 +162,7 @@ export interface AdminOverviewResponse {
   config: SiteConfig;
   paymentSecrets: PaymentSecretsConfig;
   prompts: AdminPromptRecord[];
+  adBanners: AdBannerRecord[];
 }
 
 export const DEFAULT_VIP_PLANS: VipPlanConfig[] = [

@@ -11,6 +11,7 @@ import {
   Layers,
   Lock,
   LogOut,
+  Megaphone,
   Pause,
   Pencil,
   Play,
@@ -46,19 +47,21 @@ import { useVip } from '../context/VipContext';
 import { detectPromptPayType } from '../utils/promptPayQr';
 import { CopyButton } from './CopyButton';
 import { NativeDialog } from './NativeDialog';
+import { AdminAdManagerTab } from './AdminAdManagerTab';
 import { soundEngine } from '../utils/sound';
 
 interface AdminDashboardProps {
   onBackHome: () => void;
 }
 
-type AdminTabId = 'overview' | 'orders' | 'vip' | 'prompts' | 'settings';
+type AdminTabId = 'overview' | 'orders' | 'vip' | 'prompts' | 'ads' | 'settings';
 
 const ADMIN_TABS: { id: AdminTabId; label: string; icon: React.ReactNode }[] = [
   { id: 'overview', label: 'ภาพรวม', icon: <Radio size={15} aria-hidden="true" /> },
   { id: 'orders', label: 'ออเดอร์ & สลิป', icon: <Receipt size={15} aria-hidden="true" /> },
   { id: 'vip', label: 'รหัส VIP', icon: <KeyRound size={15} aria-hidden="true" /> },
   { id: 'prompts', label: 'คลังคำถาม', icon: <Layers size={15} aria-hidden="true" /> },
+  { id: 'ads', label: 'โฆษณา & แบนเนอร์', icon: <Megaphone size={15} aria-hidden="true" /> },
   { id: 'settings', label: 'ตั้งค่า & วอเล็ท', icon: <Settings size={15} aria-hidden="true" /> },
 ];
 
@@ -1286,7 +1289,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
         </section>
       ) : null}
 
-      {/* TAB 5: SITE SETTINGS & WALLET AUTO-PAY */}
+      {/* TAB 5: AD BANNERS & AFFILIATES */}
+      {activeTab === 'ads' ? (
+        <AdminAdManagerTab
+          adBanners={overview?.adBanners ?? []}
+          activeAdBanners={overview?.stats.activeAdBanners ?? 0}
+          totalAdClicks={overview?.stats.totalAdClicks ?? 0}
+          onRefresh={async () => {
+            await Promise.all([loadOverview(), refreshPublicBootstrap()]);
+          }}
+          onToast={showToast}
+        />
+      ) : null}
+
+      {/* TAB 6: SITE SETTINGS & WALLET AUTO-PAY */}
       {activeTab === 'settings' && configDraft && secretsDraft ? (
         <section role="tabpanel" aria-labelledby="admin-tab-settings" className="admin-panel-stack">
           <form onSubmit={handleSaveConfig} style={{ display: 'grid', gap: '0.85rem' }}>

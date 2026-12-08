@@ -267,7 +267,10 @@ export const InfoPages: React.FC<InfoPagesProps> = ({ page, onNavigate, onStartP
         </div>
       ) : null}
 
-      <AdSlot slot={(import.meta.env.VITE_ADSENSE_SLOT_INFO as string | undefined) ?? ''} />
+      <AdSlot
+        placement="info"
+        slot={(import.meta.env.VITE_ADSENSE_SLOT_INFO as string | undefined) ?? ''}
+      />
     </article>
   );
 };

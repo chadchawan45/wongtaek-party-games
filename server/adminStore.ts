@@ -7,9 +7,12 @@ import {
   DEFAULT_PAYMENT_SECRETS,
   DEFAULT_SITE_CONFIG,
   DEFAULT_VIP_PLANS,
+  type AdBannerPlacement,
+  type AdBannerRecord,
   type AdminPromptRecord,
   type ManagedPromptGame,
   type PaymentSecretsConfig,
+  type PublicAdBanner,
   type SiteConfig,
   type SlipProviderMode,
   type VipCodeRecord,
@@ -34,6 +37,7 @@ interface PersistedAdminState {
   orders: VipOrderRecord[];
   usedSlipRefs: string[];
   prompts: AdminPromptRecord[];
+  adBanners: AdBannerRecord[];
   redemptions: VipRedemptionLog[];
   seededInitialCodes?: boolean;
 }
@@ -120,6 +124,39 @@ function sanitizePlans(incoming: unknown, fallback: VipPlanConfig[]): VipPlanCon
   });
 }
 
+function sanitizeHttpUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 2000) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function sanitizeAdImageUrl(raw: string): { ok: boolean; value: string; message?: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, value: '' };
+  if (/^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(trimmed)) {
+    if (trimmed.length > 1_300_000) {
+      return { ok: false, value: '', message: 'รูปแบนเนอร์มีขนาดใหญ่เกินไป กรุณาใช้รูปขนาดเล็กลง' };
+    }
+    return { ok: true, value: trimmed };
+  }
+  const safeUrl = sanitizeHttpUrl(trimmed);
+  if (!safeUrl) {
+    return { ok: false, value: '', message: 'ลิงก์รูปภาพไม่ถูกต้อง (ต้องขึ้นต้นด้วย https:// หรืออัปโหลดไฟล์รูป)' };
+  }
+  return { ok: true, value: safeUrl };
+}
+
+function normalizePlacement(raw: unknown): AdBannerPlacement {
+  if (raw === 'home' || raw === 'info' || raw === 'all') return raw;
+  return 'all';
+}
+
 export class AdminStore {
   private state: PersistedAdminState;
   private pool: pg.Pool | null = null;
@@ -136,6 +173,7 @@ export class AdminStore {
       orders: [],
       usedSlipRefs: [],
       prompts: [],
+      adBanners: [],
       redemptions: [],
       seededInitialCodes: false,
     };
@@ -276,6 +314,25 @@ export class AdminStore {
     }
     if (Array.isArray(parsed.prompts)) {
       this.state.prompts = parsed.prompts;
+    }
+    if (Array.isArray(parsed.adBanners)) {
+      this.state.adBanners = parsed.adBanners
+        .filter((b) => b && typeof b === 'object' && typeof b.id === 'string' && typeof b.targetUrl === 'string')
+        .slice(0, 30)
+        .map((b) => ({
+          id: b.id,
+          title: typeof b.title === 'string' ? b.title.slice(0, 120) : '',
+          subtitle: typeof b.subtitle === 'string' ? b.subtitle.slice(0, 180) : '',
+          badgeText: typeof b.badgeText === 'string' && b.badgeText.trim() ? b.badgeText.slice(0, 28) : 'สปอนเซอร์',
+          ctaText: typeof b.ctaText === 'string' && b.ctaText.trim() ? b.ctaText.slice(0, 28) : 'ดูโปรโมชัน',
+          imageUrl: typeof b.imageUrl === 'string' ? b.imageUrl : '',
+          targetUrl: sanitizeHttpUrl(b.targetUrl) ?? 'https://wongtaek-party-games.onrender.com/',
+          placement: normalizePlacement(b.placement),
+          active: typeof b.active === 'boolean' ? b.active : true,
+          clicks: typeof b.clicks === 'number' && Number.isFinite(b.clicks) && b.clicks >= 0 ? Math.floor(b.clicks) : 0,
+          createdAt: typeof b.createdAt === 'string' ? b.createdAt : new Date().toISOString(),
+          lastClickedAt: typeof b.lastClickedAt === 'string' ? b.lastClickedAt : null,
+        }));
     }
     if (Array.isArray(parsed.redemptions)) {
       this.state.redemptions = parsed.redemptions.slice(0, 100);
@@ -976,6 +1033,155 @@ export class AdminStore {
     this.notifyListeners();
     this.schedulePersist();
     await this.writeQueue;
+    return true;
+  }
+
+  // ==================== AD BANNERS / AFFILIATES ====================
+  public getAdBanners(): AdBannerRecord[] {
+    return this.state.adBanners.map((b) => ({ ...b }));
+  }
+
+  public getPublicAdBanners(): PublicAdBanner[] {
+    return this.state.adBanners
+      .filter((b) => b.active)
+      .map((b) => ({
+        id: b.id,
+        title: b.title,
+        subtitle: b.subtitle,
+        badgeText: b.badgeText,
+        ctaText: b.ctaText,
+        imageUrl: b.imageUrl,
+        targetUrl: b.targetUrl,
+        placement: b.placement,
+      }));
+  }
+
+  public async createAdBanner(input: {
+    title: string;
+    subtitle?: string;
+    badgeText?: string;
+    ctaText?: string;
+    imageUrl?: string;
+    targetUrl: string;
+    placement?: AdBannerPlacement;
+    active?: boolean;
+  }): Promise<{ ok: boolean; record?: AdBannerRecord; message?: string }> {
+    await this.ready();
+    if (this.state.adBanners.length >= 30) {
+      return { ok: false, message: 'สร้างป้ายแบนเนอร์ได้สูงสุด 30 รายการ กรุณาลบรายการเก่าออกก่อน' };
+    }
+    const title = input.title.trim().slice(0, 120);
+    if (!title) {
+      return { ok: false, message: 'กรุณาใส่ชื่อหรือหัวข้อโฆษณา' };
+    }
+    const safeTarget = sanitizeHttpUrl(input.targetUrl);
+    if (!safeTarget) {
+      return { ok: false, message: 'กรุณาใส่ลิงก์ปลายทางที่ถูกต้อง (ต้องขึ้นต้นด้วย https:// หรือ http://)' };
+    }
+    const imgCheck = sanitizeAdImageUrl(input.imageUrl ?? '');
+    if (!imgCheck.ok) {
+      return { ok: false, message: imgCheck.message };
+    }
+
+    const record: AdBannerRecord = {
+      id: `ad-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title,
+      subtitle: (input.subtitle ?? '').trim().slice(0, 180),
+      badgeText: (input.badgeText ?? '').trim().slice(0, 28) || 'สปอนเซอร์',
+      ctaText: (input.ctaText ?? '').trim().slice(0, 28) || 'ดูโปรโมชัน',
+      imageUrl: imgCheck.value,
+      targetUrl: safeTarget,
+      placement: normalizePlacement(input.placement),
+      active: input.active ?? true,
+      clicks: 0,
+      createdAt: new Date().toISOString(),
+      lastClickedAt: null,
+    };
+
+    this.state.adBanners.unshift(record);
+    this.schedulePersist();
+    await this.writeQueue;
+    return { ok: true, record: { ...record } };
+  }
+
+  public async updateAdBanner(
+    id: string,
+    patch: {
+      title?: string;
+      subtitle?: string;
+      badgeText?: string;
+      ctaText?: string;
+      imageUrl?: string;
+      targetUrl?: string;
+      placement?: AdBannerPlacement;
+      active?: boolean;
+      resetClicks?: boolean;
+    }
+  ): Promise<{ ok: boolean; record?: AdBannerRecord; message?: string }> {
+    await this.ready();
+    const target = this.state.adBanners.find((b) => b.id === id);
+    if (!target) return { ok: false, message: 'ไม่พบป้ายแบนเนอร์นี้' };
+
+    if (typeof patch.title === 'string') {
+      const clean = patch.title.trim().slice(0, 120);
+      if (!clean) return { ok: false, message: 'กรุณาใส่ชื่อหรือหัวข้อโฆษณา' };
+      target.title = clean;
+    }
+    if (typeof patch.subtitle === 'string') {
+      target.subtitle = patch.subtitle.trim().slice(0, 180);
+    }
+    if (typeof patch.badgeText === 'string') {
+      target.badgeText = patch.badgeText.trim().slice(0, 28) || 'สปอนเซอร์';
+    }
+    if (typeof patch.ctaText === 'string') {
+      target.ctaText = patch.ctaText.trim().slice(0, 28) || 'ดูโปรโมชัน';
+    }
+    if (typeof patch.targetUrl === 'string') {
+      const safeTarget = sanitizeHttpUrl(patch.targetUrl);
+      if (!safeTarget) {
+        return { ok: false, message: 'ลิงก์ปลายทางไม่ถูกต้อง (ต้องขึ้นต้นด้วย https:// หรือ http://)' };
+      }
+      target.targetUrl = safeTarget;
+    }
+    if (typeof patch.imageUrl === 'string') {
+      const imgCheck = sanitizeAdImageUrl(patch.imageUrl);
+      if (!imgCheck.ok) {
+        return { ok: false, message: imgCheck.message };
+      }
+      target.imageUrl = imgCheck.value;
+    }
+    if (patch.placement !== undefined) {
+      target.placement = normalizePlacement(patch.placement);
+    }
+    if (typeof patch.active === 'boolean') {
+      target.active = patch.active;
+    }
+    if (patch.resetClicks) {
+      target.clicks = 0;
+      target.lastClickedAt = null;
+    }
+
+    this.schedulePersist();
+    await this.writeQueue;
+    return { ok: true, record: { ...target } };
+  }
+
+  public async deleteAdBanner(id: string): Promise<boolean> {
+    await this.ready();
+    const before = this.state.adBanners.length;
+    this.state.adBanners = this.state.adBanners.filter((b) => b.id !== id);
+    if (this.state.adBanners.length === before) return false;
+    this.schedulePersist();
+    await this.writeQueue;
+    return true;
+  }
+
+  public recordAdBannerClick(id: string): boolean {
+    const target = this.state.adBanners.find((b) => b.id === id && b.active);
+    if (!target) return false;
+    target.clicks += 1;
+    target.lastClickedAt = new Date().toISOString();
+    this.schedulePersist();
     return true;
   }
 }

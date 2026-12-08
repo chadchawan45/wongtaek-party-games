@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { AdminPromptRecord, SiteConfig } from '../types/admin';
+import type { AdminPromptRecord, PublicAdBanner, SiteConfig } from '../types/admin';
 
 export const FREE_QUESTION_LIMIT = 20;
 export const VIP_QUESTION_LIMIT = 50;
@@ -15,6 +15,7 @@ export interface VipContextValue {
   vipReason: string | null;
   siteConfig: SiteConfig;
   adminPrompts: AdminPromptRecord[];
+  adBanners: PublicAdBanner[];
   autoVerifyEnabled: boolean;
   refreshPublicBootstrap: () => Promise<void>;
   openVipModal: (reason?: string) => void;

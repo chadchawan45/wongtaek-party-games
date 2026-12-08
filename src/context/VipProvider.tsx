@@ -4,6 +4,7 @@ import {
   DEFAULT_SITE_CONFIG,
   DEFAULT_VIP_PLANS,
   type AdminPromptRecord,
+  type PublicAdBanner,
   type PublicBootstrapResponse,
   type SiteConfig,
 } from '../types/admin';
@@ -72,6 +73,7 @@ export const VipProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [vipNotice, setVipNotice] = useState<string>('');
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(() => getFallbackConfig());
   const [adminPrompts, setAdminPrompts] = useState<AdminPromptRecord[]>([]);
+  const [adBanners, setAdBanners] = useState<PublicAdBanner[]>([]);
   const [autoVerifyEnabled, setAutoVerifyEnabled] = useState(false);
   const noticeTimerRef = useRef<number | null>(null);
 
@@ -108,6 +110,9 @@ export const VipProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       if (Array.isArray(data.prompts)) {
         setAdminPrompts(data.prompts);
+      }
+      if (Array.isArray(data.adBanners)) {
+        setAdBanners(data.adBanners);
       }
       if (typeof data.autoVerifyEnabled === 'boolean') {
         setAutoVerifyEnabled(data.autoVerifyEnabled);
@@ -273,6 +278,7 @@ export const VipProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       vipReason,
       siteConfig,
       adminPrompts,
+      adBanners,
       autoVerifyEnabled,
       refreshPublicBootstrap,
       openVipModal,
@@ -287,6 +293,7 @@ export const VipProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       vipReason,
       siteConfig,
       adminPrompts,
+      adBanners,
       autoVerifyEnabled,
       refreshPublicBootstrap,
       openVipModal,

@@ -220,7 +220,10 @@ export const GameHub: React.FC<GameHubProps> = ({
         />
       </div>
 
-      <AdSlot slot={(import.meta.env.VITE_ADSENSE_SLOT_HOME as string | undefined) ?? ''} />
+      <AdSlot
+        placement="home"
+        slot={(import.meta.env.VITE_ADSENSE_SLOT_HOME as string | undefined) ?? ''}
+      />
 
       {/* Official Site Footer */}
       <footer className="hub-footer-wrap" aria-label="ลิงก์ข้อมูลเว็บไซต์">

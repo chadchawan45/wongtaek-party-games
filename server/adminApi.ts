@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type {
+  AdBannerPlacement,
   AdminOverviewResponse,
   ManagedPromptGame,
   PaymentSecretsConfig,
@@ -204,9 +205,23 @@ async function processApi(
     const payload: PublicBootstrapResponse = {
       config: adminStore.getConfig(),
       prompts: adminStore.getPrompts(),
+      adBanners: adminStore.getPublicAdBanners(),
       autoVerifyEnabled: adminStore.isAutoVerifyEnabled(),
     };
     sendJson(res, 200, payload);
+    return;
+  }
+
+  // ==================== PUBLIC AD CLICK TRACKING ====================
+  if (pathname === '/api/public/ad-click' && method === 'POST') {
+    try {
+      const body = await readJsonBody(req, 4096);
+      const id = typeof body.id === 'string' ? body.id.trim() : '';
+      const recorded = id ? adminStore.recordAdBannerClick(id) : false;
+      sendJson(res, 200, { ok: recorded });
+    } catch {
+      sendJson(res, 400, { ok: false });
+    }
     return;
   }
 
@@ -369,6 +384,7 @@ async function processApi(
     const vipCodes = adminStore.getVipCodes();
     const orders = adminStore.getOrders();
     const prompts = adminStore.getPrompts();
+    const adBanners = adminStore.getAdBanners();
     const recentRedemptions = adminStore.getRedemptions();
     const now = Date.now();
     const activeVipCodes = vipCodes.filter(
@@ -381,6 +397,8 @@ async function processApi(
     const pendingOrders = orders.filter((o) => o.status === 'pending').length;
     const approvedOrders = orders.filter((o) => o.status === 'approved');
     const totalRevenue = approvedOrders.reduce((sum, o) => sum + o.amount, 0);
+    const activeAdBanners = adBanners.filter((b) => b.active).length;
+    const totalAdClicks = adBanners.reduce((sum, b) => sum + b.clicks, 0);
 
     const overview: AdminOverviewResponse = {
       storageMode: adminStore.storageMode,
@@ -394,6 +412,8 @@ async function processApi(
         pendingOrders,
         approvedOrders: approvedOrders.length,
         totalRevenue,
+        activeAdBanners,
+        totalAdClicks,
       },
       rooms,
       vipCodes,
@@ -402,6 +422,7 @@ async function processApi(
       config: adminStore.getConfig(),
       paymentSecrets: adminStore.getPaymentSecrets(),
       prompts,
+      adBanners,
     };
     sendJson(res, 200, overview);
     return;
@@ -567,6 +588,64 @@ async function processApi(
     }
     if (method === 'DELETE') {
       const deleted = await adminStore.deletePrompt(id);
+      sendJson(res, deleted ? 200 : 404, { ok: deleted });
+      return;
+    }
+  }
+
+  // POST /api/admin/ads
+  if (pathname === '/api/admin/ads' && method === 'POST') {
+    try {
+      const body = await readJsonBody(req, 1_600_000);
+      const result = await adminStore.createAdBanner({
+        title: typeof body.title === 'string' ? body.title : '',
+        subtitle: typeof body.subtitle === 'string' ? body.subtitle : '',
+        badgeText: typeof body.badgeText === 'string' ? body.badgeText : '',
+        ctaText: typeof body.ctaText === 'string' ? body.ctaText : '',
+        imageUrl: typeof body.imageUrl === 'string' ? body.imageUrl : '',
+        targetUrl: typeof body.targetUrl === 'string' ? body.targetUrl : '',
+        placement:
+          body.placement === 'home' || body.placement === 'info' || body.placement === 'all'
+            ? (body.placement as AdBannerPlacement)
+            : 'all',
+        active: typeof body.active === 'boolean' ? body.active : true,
+      });
+      sendJson(res, result.ok ? 201 : 400, result);
+    } catch {
+      sendJson(res, 400, { ok: false, message: 'ขนาดข้อมูลรูปภาพใหญ่เกินไปหรือข้อมูลไม่ถูกต้อง' });
+    }
+    return;
+  }
+
+  // PUT/DELETE /api/admin/ads/:id
+  const adMatch = pathname.match(/^\/api\/admin\/ads\/([^/]+)$/);
+  if (adMatch) {
+    const id = decodeURIComponent(adMatch[1]);
+    if (method === 'PUT') {
+      try {
+        const body = await readJsonBody(req, 1_600_000);
+        const result = await adminStore.updateAdBanner(id, {
+          title: typeof body.title === 'string' ? body.title : undefined,
+          subtitle: typeof body.subtitle === 'string' ? body.subtitle : undefined,
+          badgeText: typeof body.badgeText === 'string' ? body.badgeText : undefined,
+          ctaText: typeof body.ctaText === 'string' ? body.ctaText : undefined,
+          imageUrl: typeof body.imageUrl === 'string' ? body.imageUrl : undefined,
+          targetUrl: typeof body.targetUrl === 'string' ? body.targetUrl : undefined,
+          placement:
+            body.placement === 'home' || body.placement === 'info' || body.placement === 'all'
+              ? (body.placement as AdBannerPlacement)
+              : undefined,
+          active: typeof body.active === 'boolean' ? body.active : undefined,
+          resetClicks: Boolean(body.resetClicks),
+        });
+        sendJson(res, result.ok ? 200 : 400, result);
+      } catch {
+        sendJson(res, 400, { ok: false, message: 'ข้อมูลไม่ถูกต้องหรือรูปภาพใหญ่เกินไป' });
+      }
+      return;
+    }
+    if (method === 'DELETE') {
+      const deleted = await adminStore.deleteAdBanner(id);
       sendJson(res, deleted ? 200 : 404, { ok: deleted });
       return;
     }
