@@ -16,6 +16,7 @@ import {
 import { DEFAULT_TRUTH_OR_DARE, HEAT_LEVEL_META } from '../data/truthOrDareData';
 import type { HeatLevel, TruthOrDarePrompt } from '../types/party';
 import { createId, pickRandom } from '../utils/shuffle';
+import { buildTruthOrDarePool } from '../utils/promptQuota';
 import { soundEngine } from '../utils/sound';
 import { useParty } from '../context/PartyContext';
 import { FREE_QUESTION_LIMIT, useVip, VIP_QUESTION_LIMIT } from '../context/VipContext';
@@ -67,9 +68,9 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
   const [newLevel, setNewLevel] = useState<HeatLevel>('party');
   const [newText, setNewText] = useState('');
 
-  const allPrompts = useMemo(
-    () => [...customPrompts, ...DEFAULT_TRUTH_OR_DARE],
-    [customPrompts]
+  const activePool = useMemo(
+    () => buildTruthOrDarePool(DEFAULT_TRUTH_OR_DARE, customPrompts, selectedLevels, isVip),
+    [customPrompts, selectedLevels, isVip]
   );
 
   const currentPlayer = players[playerIndex % Math.max(1, players.length)];
@@ -118,9 +119,7 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
       return;
     }
     const type = choice === 'random' ? (Math.random() < 0.5 ? 'truth' : 'dare') : choice;
-    const matching = allPrompts.filter(
-      (p) => p.type === type && selectedLevels.includes(p.level)
-    );
+    const matching = activePool.filter((p) => p.type === type);
     let pool = matching.filter((p) => !usedIds.includes(p.id));
     if (pool.length === 0) {
       pool = matching;

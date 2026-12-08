@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, Crown, Megaphone, RotateCcw, Shuffle, Target, Timer } from 'lucide-react';
 import { LIKELY_CATEGORIES, MOST_LIKELY_PROMPTS } from '../data/mostLikelyData';
-import type { LikelyCategory, MostLikelyPrompt } from '../types/party';
+import type { LikelyCategory } from '../types/party';
 import { shuffleArray } from '../utils/shuffle';
+import { buildMostLikelyPool } from '../utils/promptQuota';
 import { soundEngine } from '../utils/sound';
 import { useParty } from '../context/PartyContext';
 import { FREE_QUESTION_LIMIT, useVip, VIP_QUESTION_LIMIT } from '../context/VipContext';
@@ -17,14 +18,39 @@ export const MostLikelyGame: React.FC<MostLikelyGameProps> = () => {
   const { isVip, openVipModal } = useVip();
 
   const [category, setCategory] = useState<LikelyCategory>('all');
-  const [deck, setDeck] = useState<MostLikelyPrompt[]>(() => shuffleArray(MOST_LIKELY_PROMPTS));
+  const [shuffleOrder, setShuffleOrder] = useState<string[]>(() =>
+    shuffleArray(MOST_LIKELY_PROMPTS.map((p) => p.id))
+  );
   const [index, setIndex] = useState(0);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [voteDone, setVoteDone] = useState(false);
 
-  const questionLimit = isVip ? VIP_QUESTION_LIMIT : FREE_QUESTION_LIMIT;
-  const visibleLimit = Math.max(1, Math.min(deck.length, questionLimit));
-  const atQuotaEnd = index + 1 >= visibleLimit;
+  const fullCategoryCount = useMemo(
+    () =>
+      category === 'all'
+        ? MOST_LIKELY_PROMPTS.length
+        : MOST_LIKELY_PROMPTS.filter((p) => p.category === category).length,
+    [category]
+  );
+
+  const deck = useMemo(() => {
+    const freeIds = new Set(
+      buildMostLikelyPool(MOST_LIKELY_PROMPTS, category, false).map((p) => p.id)
+    );
+    const pool = buildMostLikelyPool(MOST_LIKELY_PROMPTS, category, isVip);
+    const rankMap = new Map(shuffleOrder.map((id, idx) => [id, idx]));
+    return [...pool].sort((a, b) => {
+      const aTier = freeIds.has(a.id) ? 0 : 1;
+      const bTier = freeIds.has(b.id) ? 0 : 1;
+      if (aTier !== bTier) return aTier - bTier;
+      return (rankMap.get(a.id) ?? 9999) - (rankMap.get(b.id) ?? 9999);
+    });
+  }, [category, isVip, shuffleOrder]);
+
+  const visibleLimit = Math.max(1, deck.length);
+  const safeIndex = Math.min(index, Math.max(0, deck.length - 1));
+  const atQuotaEnd = safeIndex + 1 >= visibleLimit;
+  const hasMoreWithVip = !isVip && fullCategoryCount > FREE_QUESTION_LIMIT;
 
   useEffect(() => {
     if (countdown === null) return;
@@ -44,11 +70,7 @@ export const MostLikelyGame: React.FC<MostLikelyGameProps> = () => {
   const handleCategoryChange = (next: LikelyCategory) => {
     soundEngine.playTap();
     setCategory(next);
-    const pool =
-      next === 'all'
-        ? MOST_LIKELY_PROMPTS
-        : MOST_LIKELY_PROMPTS.filter((item) => item.category === next);
-    setDeck(shuffleArray(pool));
+    setShuffleOrder(shuffleArray(MOST_LIKELY_PROMPTS.map((p) => p.id)));
     setIndex(0);
     setCountdown(null);
     setVoteDone(false);
@@ -57,28 +79,24 @@ export const MostLikelyGame: React.FC<MostLikelyGameProps> = () => {
   const handleNext = () => {
     setCountdown(null);
     setVoteDone(false);
-    if (index + 1 < visibleLimit) {
+    if (safeIndex + 1 < visibleLimit) {
       soundEngine.playCardFlip();
-      setIndex((i) => i + 1);
+      setIndex(safeIndex + 1);
       return;
     }
-    if (!isVip && deck.length > FREE_QUESTION_LIMIT) {
+    if (hasMoreWithVip) {
       soundEngine.playTap();
       openVipModal(
-        `โหมดฟรีเล่นได้ ${FREE_QUESTION_LIMIT} คำถามต่อรอบ — ปลดล็อก VIP เพื่อเพิ่มเป็น ${VIP_QUESTION_LIMIT} คำถาม!`
+        `โหมดฟรีเล่นได้ ${FREE_QUESTION_LIMIT} คำถาม — ปลดล็อก VIP เพื่อเพิ่มคลังคำถามเป็น ${VIP_QUESTION_LIMIT} ข้อ!`
       );
       return;
     }
     soundEngine.playShuffle();
-    const pool =
-      category === 'all'
-        ? MOST_LIKELY_PROMPTS
-        : MOST_LIKELY_PROMPTS.filter((item) => item.category === category);
-    setDeck(shuffleArray(pool));
+    setShuffleOrder(shuffleArray(MOST_LIKELY_PROMPTS.map((p) => p.id)));
     setIndex(0);
   };
 
-  const activePrompt = deck[index];
+  const activePrompt = deck[safeIndex];
 
   return (
     <div style={{ display: 'grid', gap: '0.85rem' }}>
@@ -119,7 +137,7 @@ export const MostLikelyGame: React.FC<MostLikelyGameProps> = () => {
 
       <div className="prompt-showcase" style={{ borderColor: 'rgba(16, 185, 129, 0.45)' }}>
         <span className="rule-chip">
-          {Math.min(index + 1, visibleLimit)} / {visibleLimit}
+          {Math.min(safeIndex + 1, visibleLimit)} / {visibleLimit}
         </span>
 
         <p className="prompt-text">{activePrompt?.text}</p>
@@ -152,7 +170,7 @@ export const MostLikelyGame: React.FC<MostLikelyGameProps> = () => {
           </span>
         ) : null}
 
-        {atQuotaEnd && !isVip && deck.length > FREE_QUESTION_LIMIT ? (
+        {atQuotaEnd && hasMoreWithVip ? (
           <div className="action-stack" style={{ inlineSize: '100%' }}>
             <button
               type="button"

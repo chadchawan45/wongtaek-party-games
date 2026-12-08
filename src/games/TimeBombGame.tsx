@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Bomb, Dices, Flame, Play, RotateCcw, Send, Zap } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Bomb, Crown, Dices, Flame, Play, RotateCcw, Send, Zap } from 'lucide-react';
 import { TIME_BOMB_CATEGORIES } from '../data/timeBombData';
 import { pickRandom } from '../utils/shuffle';
+import { buildTimeBombPool } from '../utils/promptQuota';
 import { soundEngine } from '../utils/sound';
 import { useParty } from '../context/PartyContext';
+import { useVip } from '../context/VipContext';
 import { PlayerAvatar } from '../components/PartyGraphics';
 import { PenaltyQuickBar } from '../components/PenaltyQuickBar';
 
@@ -22,10 +24,18 @@ const SPEED_RANGES: Record<BombSpeed, { label: string; minSec: number; maxSec: n
 
 export const TimeBombGame: React.FC<TimeBombGameProps> = () => {
   const { players } = useParty();
+  const { isVip, openVipModal } = useVip();
+
+  const categoryPool = useMemo(
+    () => buildTimeBombPool(TIME_BOMB_CATEGORIES, isVip),
+    [isVip]
+  );
 
   const [speed, setSpeed] = useState<BombSpeed>('normal');
   const [phase, setPhase] = useState<BombPhase>('ready');
-  const [category, setCategory] = useState(() => pickRandom(TIME_BOMB_CATEGORIES));
+  const [category, setCategory] = useState(() =>
+    pickRandom(buildTimeBombPool(TIME_BOMB_CATEGORIES, false))
+  );
   const [passes, setPasses] = useState(0);
   const [holderIndex, setHolderIndex] = useState(0);
 
@@ -90,7 +100,7 @@ export const TimeBombGame: React.FC<TimeBombGameProps> = () => {
   const handleReset = () => {
     clearTimers();
     setPhase('ready');
-    setCategory((prev) => pickRandom(TIME_BOMB_CATEGORIES, prev));
+    setCategory((prev) => pickRandom(categoryPool, prev));
     setPasses(0);
   };
 
@@ -146,18 +156,33 @@ export const TimeBombGame: React.FC<TimeBombGameProps> = () => {
                 : 'var(--border-subtle)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-          <span className="rule-chip rule-chip-amber">หมวดหมู่</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+          <span className="rule-chip rule-chip-amber">
+            หมวดหมู่ ({categoryPool.length} หัวข้อ)
+          </span>
           {phase === 'ready' ? (
             <button
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={() => {
                 soundEngine.playTap();
-                setCategory((prev) => pickRandom(TIME_BOMB_CATEGORIES, prev));
+                setCategory((prev) => pickRandom(categoryPool, prev));
               }}
             >
               <Dices size={15} aria-hidden="true" /> เปลี่ยน
+            </button>
+          ) : null}
+          {!isVip && phase === 'ready' ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              style={{ color: '#ffd166' }}
+              onClick={() => {
+                soundEngine.playTap();
+                openVipModal('โหมดฟรีมี 20 หมวดหมู่ — ปลดล็อก VIP เพื่อเพิ่มคลังหัวข้อระเบิดเวลาครบทุกหมวด!');
+              }}
+            >
+              <Crown size={14} aria-hidden="true" /> VIP ({TIME_BOMB_CATEGORIES.length})
             </button>
           ) : null}
         </div>
@@ -225,7 +250,7 @@ export const TimeBombGame: React.FC<TimeBombGameProps> = () => {
                 type="button"
                 className="btn btn-rose btn-lg"
                 onClick={() => {
-                  setCategory((prev) => pickRandom(TIME_BOMB_CATEGORIES, prev));
+                  setCategory((prev) => pickRandom(categoryPool, prev));
                   setPhase('ready');
                 }}
               >

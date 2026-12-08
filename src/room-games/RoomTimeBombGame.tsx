@@ -1,7 +1,9 @@
 import React from 'react';
-import { AlertTriangle, ArrowLeft, Bomb, Dices, Flame, Play, RotateCcw, Send, Zap } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Bomb, Crown, Dices, Flame, Play, RotateCcw, Send, Zap } from 'lucide-react';
+import { TIME_BOMB_CATEGORIES } from '../data/timeBombData';
 import type { BombSpeed } from '../types/room';
 import { useRoom } from '../context/RoomContext';
+import { useVip } from '../context/VipContext';
 import { PlayerAvatar } from '../components/PartyGraphics';
 import { RoomPenaltyBar } from './RoomPenaltyBar';
 
@@ -13,9 +15,11 @@ const SPEED_LABELS: Record<BombSpeed, string> = {
 
 export const RoomTimeBombGame: React.FC = () => {
   const { room, memberId, isHost, sendAction } = useRoom();
+  const { openVipModal } = useVip();
 
   if (!room) return null;
   const tb = room.timeBomb;
+  const poolSize = room.isVip ? TIME_BOMB_CATEGORIES.length : Math.min(20, TIME_BOMB_CATEGORIES.length);
   const holder = room.members.find((m) => m.id === tb.holderId) ?? null;
   const explodedVictim = room.members.find((m) => m.id === tb.explodedHolderId) ?? holder;
   const iHoldBomb = tb.phase === 'running' && tb.holderId === memberId;
@@ -85,8 +89,8 @@ export const RoomTimeBombGame: React.FC = () => {
             : undefined,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-          <span className="rule-chip rule-chip-amber">หมวดหมู่</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+          <span className="rule-chip rule-chip-amber">หมวดหมู่ ({poolSize} หัวข้อ)</span>
           {tb.phase === 'ready' ? (
             <button
               type="button"
@@ -94,6 +98,18 @@ export const RoomTimeBombGame: React.FC = () => {
               onClick={() => sendAction({ type: 'bomb_new_category' })}
             >
               <Dices size={15} aria-hidden="true" /> เปลี่ยน
+            </button>
+          ) : null}
+          {!room.isVip && tb.phase === 'ready' ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              style={{ color: '#ffd166' }}
+              onClick={() =>
+                openVipModal('ห้องฟรีมี 20 หมวดหมู่ — ปลดล็อก VIP เพื่อเพิ่มคลังหัวข้อระเบิดเวลาครบทุกหมวด!')
+              }
+            >
+              <Crown size={14} aria-hidden="true" /> VIP ({TIME_BOMB_CATEGORIES.length})
             </button>
           ) : null}
         </div>

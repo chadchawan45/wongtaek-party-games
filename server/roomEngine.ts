@@ -15,6 +15,12 @@ import { MOST_LIKELY_PROMPTS } from '../src/data/mostLikelyData.ts';
 import { TIME_BOMB_CATEGORIES } from '../src/data/timeBombData.ts';
 import { DEFAULT_PUNISHMENT_SLICES, WHEEL_COLORS } from '../src/data/wheelData.ts';
 import { createId, pickRandom, shuffleArray } from '../src/utils/shuffle.ts';
+import {
+  buildMostLikelyPool,
+  buildNeverPool,
+  buildTimeBombPool,
+  buildTruthOrDarePool,
+} from '../src/utils/promptQuota.ts';
 import type {
   CardRank,
   MostLikelyPrompt,
@@ -194,10 +200,17 @@ export class RoomEngine {
   }
 
   private createInitialRoom(code: string, host: RoomMember, isVip = false): InternalRoom {
-    const neverDeck = shuffleArray(DEFAULT_NEVER_PROMPTS);
-    const likelyDeck = shuffleArray(MOST_LIKELY_PROMPTS);
+    const neverDeck = shuffleArray(buildNeverPool(DEFAULT_NEVER_PROMPTS, [], 'all', isVip));
+    const likelyDeck = shuffleArray(buildMostLikelyPool(MOST_LIKELY_PROMPTS, 'all', isVip));
     const maxMembers = isVip ? VIP_MAX_MEMBERS : FREE_MAX_MEMBERS;
     const questionLimit = isVip ? VIP_QUESTION_LIMIT : FREE_QUESTION_LIMIT;
+    const initialTodPool = buildTruthOrDarePool(
+      DEFAULT_TRUTH_OR_DARE,
+      [],
+      ['chill', 'party'],
+      isVip
+    );
+    const initialBombPool = buildTimeBombPool(TIME_BOMB_CATEGORIES, isVip);
 
     const state: RoomPublicState = {
       code,
@@ -244,28 +257,27 @@ export class RoomEngine {
         promptSeq: 0,
         questionsPlayed: 0,
         lastOutcome: null,
-        poolCount: DEFAULT_TRUTH_OR_DARE.filter((p) => p.level === 'chill' || p.level === 'party')
-          .length,
+        poolCount: initialTodPool.length,
       },
       neverHaveIEver: {
         category: 'all',
         currentPrompt: neverDeck[0] ?? null,
         cardNumber: 1,
-        totalCount: Math.min(neverDeck.length, questionLimit),
+        totalCount: neverDeck.length,
         responses: {},
       },
       mostLikely: {
         category: 'all',
         currentPrompt: likelyDeck[0] ?? null,
         cardNumber: 1,
-        totalCount: Math.min(likelyDeck.length, questionLimit),
+        totalCount: likelyDeck.length,
         votes: {},
         revealed: false,
       },
       timeBomb: {
         speed: 'normal',
         phase: 'ready',
-        category: pickRandom(TIME_BOMB_CATEGORIES),
+        category: pickRandom(initialBombPool),
         holderId: host.id,
         passes: 0,
         urgency: 0,
@@ -479,14 +491,31 @@ export class RoomEngine {
           room.state.isVip = true;
           room.state.maxMembers = VIP_MAX_MEMBERS;
           room.state.questionLimit = VIP_QUESTION_LIMIT;
-          room.state.neverHaveIEver.totalCount = Math.min(
-            room.neverDeck.length,
-            room.state.questionLimit
+          room.state.truthOrDare.poolCount = this.getTodPool(room).length;
+
+          const existingNeverIds = new Set(room.neverDeck.map((p) => p.id));
+          const extraNever = shuffleArray(
+            buildNeverPool(
+              DEFAULT_NEVER_PROMPTS,
+              room.neverCustomPrompts,
+              room.state.neverHaveIEver.category,
+              true
+            ).filter((p) => !existingNeverIds.has(p.id))
           );
-          room.state.mostLikely.totalCount = Math.min(
-            room.likelyDeck.length,
-            room.state.questionLimit
+          room.neverDeck = [...room.neverDeck, ...extraNever];
+          room.state.neverHaveIEver.totalCount = room.neverDeck.length;
+
+          const existingLikelyIds = new Set(room.likelyDeck.map((p) => p.id));
+          const extraLikely = shuffleArray(
+            buildMostLikelyPool(
+              MOST_LIKELY_PROMPTS,
+              room.state.mostLikely.category,
+              true
+            ).filter((p) => !existingLikelyIds.has(p.id))
           );
+          room.likelyDeck = [...room.likelyDeck, ...extraLikely];
+          room.state.mostLikely.totalCount = room.likelyDeck.length;
+
           this.broadcast(room, 'room_vip_upgraded');
         }
         return;
@@ -931,18 +960,12 @@ export class RoomEngine {
       case 'likely_set_category': {
         if (!isHost) return;
         room.state.mostLikely.category = msg.category;
-        const pool =
-          msg.category === 'all'
-            ? MOST_LIKELY_PROMPTS
-            : MOST_LIKELY_PROMPTS.filter((p) => p.category === msg.category);
+        const pool = buildMostLikelyPool(MOST_LIKELY_PROMPTS, msg.category, room.state.isVip);
         room.likelyDeck = shuffleArray(pool);
         room.likelyIdx = 0;
         room.state.mostLikely.currentPrompt = room.likelyDeck[0] ?? null;
         room.state.mostLikely.cardNumber = 1;
-        room.state.mostLikely.totalCount = Math.min(
-          room.likelyDeck.length,
-          room.state.questionLimit
-        );
+        room.state.mostLikely.totalCount = room.likelyDeck.length;
         room.state.mostLikely.votes = {};
         room.state.mostLikely.revealed = false;
         this.broadcast(room);
@@ -976,24 +999,20 @@ export class RoomEngine {
 
       case 'likely_next': {
         if (!isHost) return;
-        const maxCount = Math.min(room.likelyDeck.length, room.state.questionLimit);
-        if (room.likelyIdx + 1 < maxCount) {
+        if (room.likelyIdx + 1 < room.likelyDeck.length) {
           room.likelyIdx += 1;
         } else {
-          const cat = room.state.mostLikely.category;
-          const pool =
-            cat === 'all'
-              ? MOST_LIKELY_PROMPTS
-              : MOST_LIKELY_PROMPTS.filter((p) => p.category === cat);
+          const pool = buildMostLikelyPool(
+            MOST_LIKELY_PROMPTS,
+            room.state.mostLikely.category,
+            room.state.isVip
+          );
           room.likelyDeck = shuffleArray(pool);
           room.likelyIdx = 0;
         }
         room.state.mostLikely.currentPrompt = room.likelyDeck[room.likelyIdx] ?? null;
         room.state.mostLikely.cardNumber = room.likelyIdx + 1;
-        room.state.mostLikely.totalCount = Math.min(
-          room.likelyDeck.length,
-          room.state.questionLimit
-        );
+        room.state.mostLikely.totalCount = room.likelyDeck.length;
         room.state.mostLikely.votes = {};
         room.state.mostLikely.revealed = false;
         this.broadcast(room, 'likely_next_card');
@@ -1011,7 +1030,7 @@ export class RoomEngine {
       case 'bomb_new_category': {
         if (room.state.timeBomb.phase === 'running') return;
         room.state.timeBomb.category = pickRandom(
-          TIME_BOMB_CATEGORIES,
+          buildTimeBombPool(TIME_BOMB_CATEGORIES, room.state.isVip),
           room.state.timeBomb.category
         );
         this.broadcast(room);
@@ -1095,7 +1114,7 @@ export class RoomEngine {
         room.state.timeBomb.urgency = 0;
         room.state.timeBomb.explodedHolderId = null;
         room.state.timeBomb.category = pickRandom(
-          TIME_BOMB_CATEGORIES,
+          buildTimeBombPool(TIME_BOMB_CATEGORIES, room.state.isVip),
           room.state.timeBomb.category
         );
         this.broadcast(room);
@@ -1193,9 +1212,11 @@ export class RoomEngine {
   }
 
   private getTodPool(room: InternalRoom): TruthOrDarePrompt[] {
-    const levels = room.state.truthOrDare.selectedLevels;
-    return [...room.todCustomPrompts, ...DEFAULT_TRUTH_OR_DARE].filter((p) =>
-      levels.includes(p.level)
+    return buildTruthOrDarePool(
+      DEFAULT_TRUTH_OR_DARE,
+      room.todCustomPrompts,
+      room.state.truthOrDare.selectedLevels,
+      room.state.isVip
     );
   }
 
@@ -1214,17 +1235,17 @@ export class RoomEngine {
   }
 
   private resetNeverDeck(room: InternalRoom): void {
-    const cat = room.state.neverHaveIEver.category;
-    const all = [...room.neverCustomPrompts, ...DEFAULT_NEVER_PROMPTS];
-    const filtered = cat === 'all' ? all : all.filter((p) => p.category === cat);
-    room.neverDeck = shuffleArray(filtered);
+    const pool = buildNeverPool(
+      DEFAULT_NEVER_PROMPTS,
+      room.neverCustomPrompts,
+      room.state.neverHaveIEver.category,
+      room.state.isVip
+    );
+    room.neverDeck = shuffleArray(pool);
     room.neverIdx = 0;
     room.state.neverHaveIEver.currentPrompt = room.neverDeck[0] ?? null;
     room.state.neverHaveIEver.cardNumber = 1;
-    room.state.neverHaveIEver.totalCount = Math.min(
-      room.neverDeck.length,
-      room.state.questionLimit
-    );
+    room.state.neverHaveIEver.totalCount = room.neverDeck.length;
     room.state.neverHaveIEver.responses = {};
   }
 
