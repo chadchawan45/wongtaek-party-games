@@ -261,13 +261,17 @@ export const RoomShell: React.FC = () => {
       ) : null}
 
       {/* ACTIVE SYNCED ROOM GAMES */}
-      {room.activeGame === 'ohana' ? <RoomOhanaGame /> : null}
-      {room.activeGame === 'spyfall' ? <RoomSpyfallGame /> : null}
-      {room.activeGame === 'truth-or-dare' ? <RoomTruthOrDareGame /> : null}
-      {room.activeGame === 'never-have-i-ever' ? <RoomNeverHaveIEverGame /> : null}
-      {room.activeGame === 'most-likely' ? <RoomMostLikelyGame /> : null}
-      {room.activeGame === 'time-bomb' ? <RoomTimeBombGame /> : null}
-      {room.activeGame === 'party-wheel' ? <RoomPartyWheelGame /> : null}
+      {room.activeGame !== 'lobby' ? (
+        <div className="game-stage-wrap">
+          {room.activeGame === 'ohana' ? <RoomOhanaGame /> : null}
+          {room.activeGame === 'spyfall' ? <RoomSpyfallGame /> : null}
+          {room.activeGame === 'truth-or-dare' ? <RoomTruthOrDareGame /> : null}
+          {room.activeGame === 'never-have-i-ever' ? <RoomNeverHaveIEverGame /> : null}
+          {room.activeGame === 'most-likely' ? <RoomMostLikelyGame /> : null}
+          {room.activeGame === 'time-bomb' ? <RoomTimeBombGame /> : null}
+          {room.activeGame === 'party-wheel' ? <RoomPartyWheelGame /> : null}
+        </div>
+      ) : null}
 
       <RoomInviteDialog
         open={inviteOpen}

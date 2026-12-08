@@ -503,6 +503,8 @@ button {
 }
 
 .arcade-art-img {
+  position: absolute;
+  inset: 0;
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
@@ -2137,6 +2139,177 @@ dialog.party-dialog::backdrop {
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #ffd166;
+}
+
+.vip-checkout-card {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.vip-checkout-columns {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-orders-grid {
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.game-stage-wrap {
+  inline-size: 100%;
+  max-inline-size: 740px;
+  margin-inline: auto;
+  min-inline-size: 0;
+}
+
+/* ==================== DESKTOP & TABLET PROPORTIONS (>= 800px / 960px) ==================== */
+@media (min-width: 50em) {
+  .top-nav {
+    padding-block: 0.65rem;
+    padding-inline: 1.5rem;
+  }
+
+  .top-nav-inner,
+  .main-stage {
+    max-inline-size: 1040px;
+  }
+
+  .main-stage {
+    padding-block: 1.35rem 2.75rem;
+    padding-inline: 1.5rem;
+  }
+
+  /* Sleek compact setup chips instead of stretched 500px bars */
+  .hub {
+    gap: 1.25rem;
+  }
+
+  .hub-setup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .setup-chip {
+    inline-size: auto;
+    min-inline-size: 185px;
+    max-inline-size: 320px;
+    padding-inline: 1.05rem;
+    min-block-size: 2.75rem;
+    font-size: 0.9rem;
+  }
+
+  /* Side-by-side flagship cards on desktop */
+  .hub-feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .feature-card {
+    padding: 1.15rem 1.25rem;
+    gap: 1.1rem;
+    min-block-size: 7.4rem;
+  }
+
+  .feature-art-wrap {
+    inline-size: 5.35rem;
+    block-size: 5.35rem;
+    border-radius: 1.15rem;
+  }
+
+  .feature-hint {
+    font-size: 0.88rem;
+  }
+
+  /* Balanced 3x2 widescreen arcade grid on desktop */
+  .hub-section-title {
+    font-size: 1.12rem;
+  }
+
+  .arcade-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .arcade-tile {
+    padding: 0.72rem;
+    gap: 0.65rem;
+  }
+
+  .arcade-art-frame {
+    aspect-ratio: 16 / 11;
+  }
+
+  .arcade-tile-title {
+    font-size: 1.1rem;
+  }
+
+  .arcade-tile-hint {
+    font-size: 0.83rem;
+  }
+
+  /* Focused game stages stay balanced & punchy */
+  .playing-card-scene {
+    inline-size: min(44vw, 240px);
+  }
+
+  .prompt-showcase {
+    padding: 2rem 1.75rem;
+    min-block-size: 270px;
+  }
+
+  .wheel-stage {
+    inline-size: min(60vw, 350px);
+  }
+
+  /* Info pages: comfortable reading width + 2-col A-K rules grid */
+  .info-article {
+    max-inline-size: 860px;
+    margin-inline: auto;
+  }
+
+  .guide-rules-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  /* VIP Store: 4 plans side-by-side + QR & Slip 2-col */
+  .vip-perks-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 1rem;
+  }
+
+  .vip-plan-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+
+  .vip-plan-card {
+    padding: 1.05rem 0.95rem;
+  }
+
+  .vip-checkout-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  /* Admin dashboard desktop grids */
+  .admin-orders-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+}
+
+@media (min-width: 72em) {
+  .top-nav-inner,
+  .main-stage {
+    max-inline-size: 1120px;
+  }
 }
 
 @container (width < 560px) {

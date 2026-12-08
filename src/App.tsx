@@ -263,18 +263,19 @@ const PartyAppShell: React.FC = () => {
         ) : infoPage ? (
           <InfoPages page={infoPage} onNavigate={openInfoPage} onStartPlay={goHome} />
         ) : viewMode === 'room-gate' ? (
-          <RoomGate initialRoomCode={initialUrlCode} onBack={goHome} />
+          <div className="game-stage-wrap">
+            <RoomGate initialRoomCode={initialUrlCode} onBack={goHome} />
+          </div>
+        ) : activeGame === 'hub' ? (
+          <GameHub
+            onSelectGame={openGame}
+            onOpenPlayers={() => setPlayersModalOpen(true)}
+            onOpenPunishment={() => setPunishmentModalOpen(true)}
+            onOpenRoomMode={openRoomMode}
+            onOpenInfoPage={openInfoPage}
+          />
         ) : (
-          <>
-            {activeGame === 'hub' ? (
-              <GameHub
-                onSelectGame={openGame}
-                onOpenPlayers={() => setPlayersModalOpen(true)}
-                onOpenPunishment={() => setPunishmentModalOpen(true)}
-                onOpenRoomMode={openRoomMode}
-                onOpenInfoPage={openInfoPage}
-              />
-            ) : null}
+          <div className="game-stage-wrap">
             {activeGame === 'ohana' ? <OhanaGame onBack={goHome} /> : null}
             {activeGame === 'spyfall' ? <SpyfallGame onBack={goHome} /> : null}
             {activeGame === 'truth-or-dare' ? <TruthOrDareGame onBack={goHome} /> : null}
@@ -282,7 +283,7 @@ const PartyAppShell: React.FC = () => {
             {activeGame === 'most-likely' ? <MostLikelyGame onBack={goHome} /> : null}
             {activeGame === 'time-bomb' ? <TimeBombGame onBack={goHome} /> : null}
             {activeGame === 'party-wheel' ? <PartyWheelGame onBack={goHome} /> : null}
-          </>
+          </div>
         )}
       </main>
 

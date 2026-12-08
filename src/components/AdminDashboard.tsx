@@ -827,7 +827,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
             </div>
 
             {overview && overview.orders.length > 0 ? (
-              <div style={{ display: 'grid', gap: '0.65rem' }}>
+              <div className="admin-orders-grid">
                 {overview.orders.map((ord) => (
                   <div key={ord.id} className="admin-order-card">
                     <button

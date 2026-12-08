@@ -506,17 +506,19 @@ export const VipStorePage: React.FC<VipStorePageProps> = ({ onStartPlay }) => {
         </div>
       </section>
 
-      {/* STEP 2: SCAN WALLET / PROMPTPAY QR */}
+      {/* STEP 2 & 3: SCAN QR + UPLOAD SLIP (2-col on desktop, stacked on mobile) */}
       {selectedPlan ? (
-        <section className="surface-card" style={{ display: 'grid', gap: '0.85rem' }}>
+        <section className="surface-card vip-checkout-card">
           <div className="hub-section-row">
-            <h2 className="hub-section-title">2. สแกนชำระเงินตรงยอด</h2>
+            <h2 className="hub-section-title">2. สแกนชำระเงิน &amp; แนบสลิป</h2>
             <span className="rule-chip rule-chip-amber">
               <Wallet size={13} aria-hidden="true" /> {selectedPlan.price}.00 บาท
             </span>
           </div>
 
-          {qrDataUrl && walletId ? (
+          <div className="vip-checkout-columns">
+            <div style={{ display: 'grid', gap: '0.7rem', alignContent: 'start' }}>
+              {qrDataUrl && walletId ? (
             <div className="vip-qr-panel">
               <div className="vip-qr-frame">
                 <img
@@ -589,9 +591,10 @@ export const VipStorePage: React.FC<VipStorePageProps> = ({ onStartPlay }) => {
               )}
             </div>
           )}
+            </div>
 
           {/* STEP 3: UPLOAD SLIP */}
-          <form onSubmit={handleSubmitSlip} style={{ display: 'grid', gap: '0.75rem' }}>
+          <form onSubmit={handleSubmitSlip} style={{ display: 'grid', gap: '0.75rem', alignContent: 'start' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
               <strong style={{ fontFamily: 'var(--font-display)', fontSize: '0.98rem' }}>
                 3. แนบสลิปเพื่อรับรหัสอัตโนมัติ
@@ -662,6 +665,7 @@ export const VipStorePage: React.FC<VipStorePageProps> = ({ onStartPlay }) => {
               )}
             </button>
           </form>
+          </div>
         </section>
       ) : null}
 
