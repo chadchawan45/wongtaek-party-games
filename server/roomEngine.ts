@@ -520,7 +520,7 @@ export class RoomEngine {
       const host: RoomMember = {
         id: createId('m'),
         name,
-        avatar: msg.avatar || 'crown',
+        avatar: msg.avatar || 'shiba',
         penalties: 0,
         connected: true,
       };

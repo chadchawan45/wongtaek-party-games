@@ -1,6 +1,7 @@
 import React, { useId, useState } from 'react';
 import { AlertCircle, Crown, DoorOpen, Loader2, Smartphone } from 'lucide-react';
 import { PLAYER_AVATARS } from '../context/PartyContext';
+import { getAvatarLabel } from '../data/avatarCatalog';
 import { useRoom } from '../context/RoomContext';
 import { PlayerAvatar } from './PartyGraphics';
 import { soundEngine } from '../utils/sound';
@@ -175,23 +176,25 @@ export const RoomGate: React.FC<RoomGateProps> = ({ initialRoomCode = '' }) => {
                 marginBlockEnd: '0.45rem',
               }}
             >
-              <span>สัญลักษณ์ประจำตัว:</span>
-              <PlayerAvatar avatar={avatar} size={22} />
+              <span>ตัวละครสัตว์ประจำตัว:</span>
+              <PlayerAvatar avatar={avatar} size={26} />
+              <strong style={{ color: '#ffd166' }}>{getAvatarLabel(avatar)}</strong>
             </div>
-            <div className="pill-scroll" role="group" aria-label="เลือกไอคอนผู้เล่น">
+            <div className="avatar-picker-grid" role="group" aria-label="เลือกตัวละครสัตว์">
               {PLAYER_AVATARS.map((id) => (
                 <button
                   key={id}
                   type="button"
                   className={`avatar-pick-btn ${avatar === id ? 'is-active' : ''}`}
                   aria-pressed={avatar === id}
-                  aria-label={`เลือกไอคอน ${id}`}
+                  aria-label={`เลือก${getAvatarLabel(id)}`}
+                  title={getAvatarLabel(id)}
                   onClick={() => {
                     soundEngine.playTap();
                     setAvatar(id);
                   }}
                 >
-                  <PlayerAvatar avatar={id} size={30} />
+                  <PlayerAvatar avatar={id} size={38} />
                 </button>
               ))}
             </div>

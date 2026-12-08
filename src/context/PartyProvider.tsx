@@ -12,11 +12,11 @@ import {
 import { normalizeAvatarId } from '../data/avatarCatalog';
 
 const DEFAULT_PLAYERS: Player[] = [
-  { id: 'p-1', name: 'ต้น', avatar: 'glasses', penalties: 0 },
+  { id: 'p-1', name: 'ต้น', avatar: 'shiba', penalties: 0 },
   { id: 'p-2', name: 'มุก', avatar: 'cat', penalties: 0 },
-  { id: 'p-3', name: 'บอส', avatar: 'crown', penalties: 0 },
-  { id: 'p-4', name: 'พลอย', avatar: 'diamond', penalties: 0 },
-  { id: 'p-5', name: 'เจมส์', avatar: 'clover', penalties: 0 },
+  { id: 'p-3', name: 'บอส', avatar: 'lion', penalties: 0 },
+  { id: 'p-4', name: 'พลอย', avatar: 'rabbit', penalties: 0 },
+  { id: 'p-5', name: 'เจมส์', avatar: 'frog', penalties: 0 },
 ];
 
 interface StoredSettings {

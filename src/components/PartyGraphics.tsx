@@ -2,15 +2,15 @@ import React from 'react';
 import { Droplets, Pencil, Sparkles, Wine, Zap } from 'lucide-react';
 import type { CardSuit, PunishmentPresetId } from '../types/party';
 import { AVATAR_CATALOG, normalizeAvatarId } from '../data/avatarCatalog';
+import { AnimalFaceSvg } from './AnimalAvatars';
 
 export const PlayerAvatar: React.FC<{ avatar: string; size?: number }> = ({
   avatar,
-  size = 26,
+  size = 28,
 }) => {
   const id = normalizeAvatarId(avatar);
   const meta = AVATAR_CATALOG.find((a) => a.id === id) ?? AVATAR_CATALOG[0];
-  const Icon = meta.Icon;
-  const iconPx = Math.round(size * 0.56);
+  const facePx = Math.round(size * 0.88);
 
   return (
     <span
@@ -20,9 +20,10 @@ export const PlayerAvatar: React.FC<{ avatar: string; size?: number }> = ({
         inlineSize: `${size}px`,
         blockSize: `${size}px`,
         background: meta.bg,
+        overflow: 'hidden',
       }}
     >
-      <Icon size={iconPx} strokeWidth={2.4} />
+      <AnimalFaceSvg id={id} size={facePx} />
     </span>
   );
 };

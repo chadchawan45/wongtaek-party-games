@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, Crown, Lock, Plus, RotateCcw, Trash2, Trophy } from 'lucide-react';
 import { PLAYER_AVATARS, useParty } from '../context/PartyContext';
+import { getAvatarLabel } from '../data/avatarCatalog';
 import { useVip } from '../context/VipContext';
 import { PlayerAvatar, PunishmentIcon } from './PartyGraphics';
 import { NativeDialog } from './NativeDialog';
@@ -174,17 +175,18 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
           </button>
         </div>
 
-        <div className="pill-scroll" role="group" aria-label="เลือกสัญลักษณ์ผู้เล่น">
+        <div className="avatar-picker-grid" role="group" aria-label="เลือกตัวละครสัตว์ผู้เล่น">
           {PLAYER_AVATARS.map((id) => (
             <button
               key={id}
               type="button"
               className={`avatar-pick-btn ${selectedAvatar === id ? 'is-active' : ''}`}
               aria-pressed={selectedAvatar === id}
-              aria-label={`เลือกไอคอน ${id}`}
+              aria-label={`เลือก${getAvatarLabel(id)}`}
+              title={getAvatarLabel(id)}
               onClick={() => setSelectedAvatar(id)}
             >
-              <PlayerAvatar avatar={id} size={28} />
+              <PlayerAvatar avatar={id} size={34} />
             </button>
           ))}
         </div>
