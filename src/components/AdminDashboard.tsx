@@ -97,10 +97,16 @@ function formatShortDate(iso: string | null): string {
 
 function getVipCodeStatus(rec: VipCodeRecord): { text: string; tone: 'emerald' | 'amber' | 'rose' } {
   if (!rec.active) return { text: 'ปิดใช้งาน', tone: 'rose' };
-  if (rec.expiresAt && Date.now() > Date.parse(rec.expiresAt)) {
+  const effectiveExp = rec.activatedExpiresAt ?? rec.expiresAt;
+  if (effectiveExp && Date.now() > Date.parse(effectiveExp)) {
     return { text: 'หมดอายุ', tone: 'rose' };
   }
-  if (rec.maxUses > 0 && rec.usedCount >= rec.maxUses) {
+  if (rec.maxUses === 1) {
+    return rec.activeSessionToken
+      ? { text: 'กำลังใช้งาน (1 เครื่อง)', tone: 'emerald' }
+      : { text: 'พร้อมใช้งาน', tone: 'emerald' };
+  }
+  if (rec.maxUses > 1 && rec.usedCount >= rec.maxUses) {
     return { text: 'ครบสิทธิ์', tone: 'amber' };
   }
   return { text: 'ใช้งานได้', tone: 'emerald' };
@@ -948,7 +954,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                   value={newCodeMaxUses}
                   onChange={(e) => setNewCodeMaxUses(Number(e.target.value))}
                 >
-                  <option value={1}>1 ครั้ง (ลูกค้า 1 เครื่อง)</option>
+                  <option value={1}>1 เครื่องพร้อมกัน (ย้ายเครื่องได้)</option>
                   <option value={3}>3 ครั้ง</option>
                   <option value={5}>5 ครั้ง</option>
                   <option value={10}>10 ครั้ง</option>
@@ -1041,7 +1047,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                           </span>
                         </td>
                         <td>
-                          {rec.usedCount} / {rec.maxUses === 0 ? '∞' : rec.maxUses}
+                          {rec.maxUses === 1
+                            ? rec.transferCount && rec.transferCount > 0
+                              ? `ย้ายแล้ว ${rec.transferCount} ครั้ง`
+                              : rec.activeSessionToken
+                                ? '1 เครื่อง (ย้ายได้)'
+                                : 'ยังไม่เปิดใช้'
+                            : `${rec.usedCount} / ${rec.maxUses === 0 ? '∞' : rec.maxUses}`}
                         </td>
                         <td>{rec.durationDays ? `${rec.durationDays} วัน` : 'ถาวร'}</td>
                         <td>{rec.note || '—'}</td>

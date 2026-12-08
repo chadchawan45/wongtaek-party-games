@@ -41,11 +41,15 @@ export interface VipCodeRecord {
   code: string;
   label: string;
   note: string;
-  maxUses: number; // 0 = unlimited
+  maxUses: number; // 1 = single-device transferable, 0 = unlimited promo, N = N devices
   usedCount: number;
   active: boolean;
-  durationDays: number | null; // duration granted to user upon redeem (null = permanent)
+  durationDays: number | null; // duration granted to user upon first activation (null = permanent)
   expiresAt: string | null; // code expiry deadline
+  activatedAt?: string | null; // first activation timestamp (locks timed-pass countdown)
+  activatedExpiresAt?: string | null; // fixed expiry once activated (transferring never resets timer)
+  activeSessionToken?: string | null; // currently active device token for 1-device codes
+  transferCount?: number; // number of times transferred to another device
   createdAt: string;
   lastUsedAt: string | null;
 }
@@ -66,6 +70,7 @@ export interface VipOrderRecord {
   verifiedAmount: number | null;
   senderName: string | null;
   vipCode: string | null;
+  vipSessionToken?: string | null;
   vipExpiresAt: string | null;
   rejectReason: string | null;
   createdAt: string;

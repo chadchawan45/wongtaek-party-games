@@ -251,6 +251,10 @@ export class AdminStore {
       this.state.vipCodes = parsed.vipCodes.map((c) => ({
         ...c,
         durationDays: c.durationDays ?? null,
+        activatedAt: c.activatedAt ?? null,
+        activatedExpiresAt: c.activatedExpiresAt ?? null,
+        activeSessionToken: c.activeSessionToken ?? null,
+        transferCount: c.transferCount ?? 0,
       }));
     }
     if (Array.isArray(parsed.orders)) {
@@ -499,6 +503,10 @@ export class AdminStore {
       active: true,
       durationDays,
       expiresAt: expDays ? new Date(now + expDays * 86400_000).toISOString() : null,
+      activatedAt: null,
+      activatedExpiresAt: null,
+      activeSessionToken: null,
+      transferCount: 0,
       createdAt: new Date(now).toISOString(),
       lastUsedAt: null,
     };
@@ -547,6 +555,9 @@ export class AdminStore {
 
   public async verifyAndRedeemVipCode(rawCode: string): Promise<{
     valid: boolean;
+    code?: string;
+    sessionToken?: string | null;
+    transferred?: boolean;
     label?: string;
     durationDays?: number | null;
     expiresAt?: string | null;
@@ -581,36 +592,116 @@ export class AdminStore {
       log(false, 'รหัสถูกปิดใช้งาน');
       return { valid: false, message: 'รหัส VIP นี้ถูกปิดใช้งานแล้ว' };
     }
-    if (record.expiresAt && Date.now() > Date.parse(record.expiresAt)) {
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+
+    // Check locked activation expiry first (prevents extending timed passes by transferring)
+    const effectiveExpiry = record.activatedExpiresAt ?? record.expiresAt;
+    if (effectiveExpiry && nowMs > Date.parse(effectiveExpiry)) {
       log(false, 'รหัสหมดอายุ');
       return { valid: false, message: 'รหัส VIP นี้หมดอายุแล้ว' };
     }
-    if (record.maxUses > 0 && record.usedCount >= record.maxUses) {
+
+    // Single-device transferable mode (maxUses === 1):
+    // Allows moving the code to a new phone at any time while automatically revoking the previous phone.
+    if (record.maxUses === 1) {
+      const wasActiveElsewhere = Boolean(record.activeSessionToken || record.usedCount >= 1);
+      const newSessionToken = crypto.randomBytes(16).toString('hex');
+
+      if (!record.activatedAt) {
+        record.activatedAt = nowIso;
+        record.activatedExpiresAt = record.durationDays
+          ? new Date(nowMs + record.durationDays * 86400_000).toISOString()
+          : record.expiresAt;
+      }
+
+      record.activeSessionToken = newSessionToken;
+      record.lastUsedAt = nowIso;
+      if (wasActiveElsewhere) {
+        record.transferCount = (record.transferCount ?? 0) + 1;
+        if (record.usedCount < 1) record.usedCount = 1;
+      } else {
+        record.usedCount = 1;
+      }
+
+      log(true, wasActiveElsewhere ? `ย้ายเครื่อง (ครั้งที่ ${record.transferCount})` : undefined);
+      await this.writeQueue;
+      return {
+        valid: true,
+        code: record.code,
+        sessionToken: newSessionToken,
+        transferred: wasActiveElsewhere,
+        label: record.label,
+        durationDays: record.durationDays,
+        expiresAt: record.activatedExpiresAt ?? null,
+      };
+    }
+
+    // Multi-use / promo code (maxUses === 0 or maxUses > 1)
+    if (record.maxUses > 1 && record.usedCount >= record.maxUses) {
       log(false, 'ใช้ครบจำนวนครั้งแล้ว');
       return { valid: false, message: 'รหัส VIP นี้ถูกใช้งานครบจำนวนสิทธิ์แล้ว' };
     }
 
     record.usedCount += 1;
-    record.lastUsedAt = new Date().toISOString();
+    record.lastUsedAt = nowIso;
 
     const grantedExpiresAt = record.durationDays
-      ? new Date(Date.now() + record.durationDays * 86400_000).toISOString()
+      ? new Date(nowMs + record.durationDays * 86400_000).toISOString()
       : record.expiresAt;
 
     log(true);
     await this.writeQueue;
     return {
       valid: true,
+      code: record.code,
+      sessionToken: null,
+      transferred: false,
       label: record.label,
       durationDays: record.durationDays,
       expiresAt: grantedExpiresAt,
     };
   }
 
+  public async checkVipSession(
+    rawCode: string,
+    sessionToken: string | null
+  ): Promise<{
+    valid: boolean;
+    reason?: 'transferred' | 'disabled' | 'expired' | 'not_found';
+    expiresAt?: string | null;
+  }> {
+    await this.ready();
+    const code = rawCode.trim().toUpperCase();
+    if (!code) return { valid: false, reason: 'not_found' };
+
+    const record = this.state.vipCodes.find((c) => c.code === code);
+    if (!record) return { valid: false, reason: 'not_found' };
+    if (!record.active) return { valid: false, reason: 'disabled' };
+
+    const effectiveExpiry = record.activatedExpiresAt ?? record.expiresAt;
+    if (effectiveExpiry && Date.now() > Date.parse(effectiveExpiry)) {
+      return { valid: false, reason: 'expired' };
+    }
+
+    if (record.maxUses === 1) {
+      if (!sessionToken || !record.activeSessionToken || record.activeSessionToken !== sessionToken) {
+        return { valid: false, reason: 'transferred' };
+      }
+    }
+
+    return { valid: true, expiresAt: effectiveExpiry ?? null };
+  }
+
   // ==================== VIP WALLET ORDERS ====================
-  private issueCodeForOrder(order: VipOrderRecord): { vipCode: string; vipExpiresAt: string | null } {
+  private issueCodeForOrder(
+    order: VipOrderRecord
+  ): { vipCode: string; vipSessionToken: string; vipExpiresAt: string | null } {
     const code = this.allocateUniqueCode();
+    const sessionToken = crypto.randomBytes(16).toString('hex');
     const now = Date.now();
+    const nowIso = new Date(now).toISOString();
     const vipExpiresAt = order.durationDays
       ? new Date(now + order.durationDays * 86400_000).toISOString()
       : null;
@@ -620,12 +711,16 @@ export class AdminStore {
       label: order.planName,
       note: `ออเดอร์ ${order.planName} (${order.amount}฿)${order.senderName ? ` · ${order.senderName}` : order.customerNote ? ` · ${order.customerNote}` : ''}`,
       maxUses: 1,
-      usedCount: 1, // Auto-activated on buyer's phone upon approval
+      usedCount: 1,
       active: true,
       durationDays: order.durationDays,
       expiresAt: vipExpiresAt,
-      createdAt: new Date(now).toISOString(),
-      lastUsedAt: new Date(now).toISOString(),
+      activatedAt: nowIso,
+      activatedExpiresAt: vipExpiresAt,
+      activeSessionToken: sessionToken,
+      transferCount: 0,
+      createdAt: nowIso,
+      lastUsedAt: nowIso,
     };
     this.state.vipCodes.unshift(codeRec);
     this.state.redemptions.unshift({
@@ -633,12 +728,12 @@ export class AdminStore {
       code,
       success: true,
       reason: `ชำระเงิน ${order.amount}฿ (${order.verifyMode})`,
-      timestamp: new Date(now).toISOString(),
+      timestamp: nowIso,
     });
     if (this.state.redemptions.length > 80) {
       this.state.redemptions.length = 80;
     }
-    return { vipCode: code, vipExpiresAt };
+    return { vipCode: code, vipSessionToken: sessionToken, vipExpiresAt };
   }
 
   public async submitVipOrder(input: {
@@ -706,6 +801,7 @@ export class AdminStore {
 
       const issued = this.issueCodeForOrder(order);
       order.vipCode = issued.vipCode;
+      order.vipSessionToken = issued.vipSessionToken;
       order.vipExpiresAt = issued.vipExpiresAt;
 
       this.state.usedSlipRefs.unshift(result.transRef);
@@ -759,6 +855,7 @@ export class AdminStore {
     const issued = this.issueCodeForOrder(order);
     order.status = 'approved';
     order.vipCode = issued.vipCode;
+    order.vipSessionToken = issued.vipSessionToken;
     order.vipExpiresAt = issued.vipExpiresAt;
     order.resolvedAt = new Date().toISOString();
 

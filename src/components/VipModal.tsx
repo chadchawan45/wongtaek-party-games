@@ -12,6 +12,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useVip } from '../context/VipContext';
+import { CopyButton } from './CopyButton';
 import { NativeDialog } from './NativeDialog';
 import { soundEngine } from '../utils/sound';
 
@@ -37,6 +38,7 @@ function formatExpiryLabel(iso: string | null): string {
 export const VipModal: React.FC<VipModalProps> = ({ onOpenVipStore }) => {
   const {
     isVip,
+    vipCode,
     vipLabel,
     vipExpiresAt,
     vipModalOpen,
@@ -50,6 +52,7 @@ export const VipModal: React.FC<VipModalProps> = ({ onOpenVipStore }) => {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [justUnlocked, setJustUnlocked] = useState(false);
+  const [justTransferred, setJustTransferred] = useState(false);
 
   const enabledPlans = siteConfig.plans.filter((p) => p.enabled);
 
@@ -62,6 +65,7 @@ export const VipModal: React.FC<VipModalProps> = ({ onOpenVipStore }) => {
     if (result.ok) {
       setCodeInput('');
       setJustUnlocked(true);
+      setJustTransferred(Boolean(result.transferred));
     } else {
       setErrorMsg(result.message ?? 'รหัสไม่ถูกต้อง');
     }
@@ -123,12 +127,29 @@ export const VipModal: React.FC<VipModalProps> = ({ onOpenVipStore }) => {
               <Crown size={24} aria-hidden="true" />
             </span>
             <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem' }}>
-              {justUnlocked ? 'ปลดล็อก VIP เรียบร้อยแล้ว!' : `สถานะของคุณ: ${vipLabel ?? 'VIP วงแตก'}`}
+              {justUnlocked
+                ? justTransferred
+                  ? 'ย้ายสิทธิ์ VIP มาเครื่องนี้แล้ว!'
+                  : 'ปลดล็อก VIP เรียบร้อยแล้ว!'
+                : `สถานะของคุณ: ${vipLabel ?? 'VIP วงแตก'}`}
             </strong>
             <span className="rule-chip rule-chip-amber">{formatExpiryLabel(vipExpiresAt)}</span>
-            <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-              ปลดล็อก {siteConfig.vipQuestionLimit} คำถามต่อรอบ, เพิ่มสมาชิกได้สูงสุด{' '}
-              {siteConfig.vipMaxPlayers} คน และซ่อนโฆษณาทั้งหมดแล้ว ขอบคุณที่สนับสนุนครับ!
+            {vipCode ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+                <code id="active-vip-code" style={{ fontWeight: 700, color: '#ffd166', fontSize: '0.92rem' }}>
+                  {vipCode}
+                </code>
+                <CopyButton
+                  targetId="active-vip-code"
+                  label="คัดลอกรหัส"
+                  className="btn btn-secondary btn-sm"
+                />
+              </div>
+            ) : null}
+            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+              {justTransferred
+                ? 'ระบบตัดสิทธิ์เครื่องเดิมอัตโนมัติแล้ว (1 รหัสใช้ได้ทีละ 1 เครื่อง)'
+                : `ปลดล็อก ${siteConfig.vipQuestionLimit} คำถามต่อรอบ, เพิ่มสมาชิกได้สูงสุด ${siteConfig.vipMaxPlayers} คน · นำรหัสไปกรอกเครื่องใหม่เพื่อย้ายเครื่องได้`}
             </p>
             <button
               type="button"

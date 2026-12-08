@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   DEFAULT_SITE_CONFIG,
   DEFAULT_VIP_PLANS,
@@ -13,29 +14,41 @@ const VIP_STORAGE_KEY = 'wongtaek_vip_status_v1';
 
 interface StoredVipSession {
   isVip: boolean;
+  code: string | null;
+  sessionToken: string | null;
   label: string | null;
   expiresAt: string | null;
   activatedAt?: number;
 }
 
+const EMPTY_SESSION: StoredVipSession = {
+  isVip: false,
+  code: null,
+  sessionToken: null,
+  label: null,
+  expiresAt: null,
+};
+
 function loadInitialVipSession(): StoredVipSession {
   try {
     const raw = localStorage.getItem(VIP_STORAGE_KEY);
-    if (!raw) return { isVip: false, label: null, expiresAt: null };
+    if (!raw) return EMPTY_SESSION;
     const parsed = JSON.parse(raw) as Partial<StoredVipSession>;
-    if (!parsed.isVip) return { isVip: false, label: null, expiresAt: null };
+    if (!parsed.isVip) return EMPTY_SESSION;
     if (parsed.expiresAt && Date.now() > Date.parse(parsed.expiresAt)) {
       localStorage.removeItem(VIP_STORAGE_KEY);
-      return { isVip: false, label: null, expiresAt: null };
+      return EMPTY_SESSION;
     }
     return {
       isVip: true,
+      code: parsed.code ?? null,
+      sessionToken: parsed.sessionToken ?? null,
       label: parsed.label ?? 'VIP วงแตก',
       expiresAt: parsed.expiresAt ?? null,
       activatedAt: parsed.activatedAt,
     };
   } catch {
-    return { isVip: false, label: null, expiresAt: null };
+    return EMPTY_SESSION;
   }
 }
 
@@ -56,9 +69,26 @@ export const VipProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [session, setSession] = useState<StoredVipSession>(() => loadInitialVipSession());
   const [vipModalOpen, setVipModalOpen] = useState(false);
   const [vipReason, setVipReason] = useState<string | null>(null);
+  const [vipNotice, setVipNotice] = useState<string>('');
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(() => getFallbackConfig());
   const [adminPrompts, setAdminPrompts] = useState<AdminPromptRecord[]>([]);
   const [autoVerifyEnabled, setAutoVerifyEnabled] = useState(false);
+  const noticeTimerRef = useRef<number | null>(null);
+
+  const showNotice = useCallback((msg: string) => {
+    if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    setVipNotice(msg);
+    noticeTimerRef.current = window.setTimeout(() => setVipNotice(''), 4800);
+  }, []);
+
+  const clearLocalSession = useCallback(() => {
+    setSession(EMPTY_SESSION);
+    try {
+      localStorage.removeItem(VIP_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+  }, []);
 
   const refreshPublicBootstrap = useCallback(async () => {
     try {
@@ -94,26 +124,66 @@ export const VipProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.clearTimeout(id);
   }, [refreshPublicBootstrap]);
 
-  // Periodically expire timed VIP passes (e.g. 1-day / 7-day / 30-day)
+  // Verify single-active-device session & expiry with server periodically + on tab focus
   useEffect(() => {
-    if (!session.isVip || !session.expiresAt) return;
-    const expiryMs = Date.parse(session.expiresAt);
-    if (!Number.isFinite(expiryMs)) return;
+    if (!session.isVip) return;
 
-    const checkExpiry = () => {
-      if (Date.now() > expiryMs) {
-        setSession({ isVip: false, label: null, expiresAt: null });
-        try {
-          localStorage.removeItem(VIP_STORAGE_KEY);
-        } catch {
-          // Ignore
+    const verifyLiveSession = async () => {
+      if (session.expiresAt && Date.now() > Date.parse(session.expiresAt)) {
+        clearLocalSession();
+        showNotice('แพ็กเกจ VIP ของคุณหมดอายุแล้ว');
+        return;
+      }
+      if (!session.code) return;
+
+      try {
+        const res = await fetch('/api/vip/session/check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code: session.code,
+            sessionToken: session.sessionToken,
+          }),
+        });
+        // Never revoke on transient 5xx/network glitches — only on explicit 200 { valid: false }
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          valid?: boolean;
+          reason?: 'transferred' | 'disabled' | 'expired' | 'not_found';
+        };
+        if (data.valid === false) {
+          clearLocalSession();
+          if (data.reason === 'transferred') {
+            showNotice('รหัส VIP ถูกย้ายไปใช้งานบนเครื่องอื่นแล้ว (ใช้ได้ทีละ 1 เครื่อง)');
+          } else if (data.reason === 'disabled') {
+            showNotice('รหัส VIP นี้ถูกปิดใช้งานโดยผู้ดูแลระบบ');
+          } else if (data.reason === 'expired') {
+            showNotice('แพ็กเกจ VIP ของคุณหมดอายุแล้ว');
+          } else {
+            showNotice('สิทธิ์ VIP สิ้นสุดลงแล้ว กรุณากรอกรหัสใหม่');
+          }
         }
+      } catch {
+        // Ignore offline errors so momentary Wi-Fi drops don't falsely revoke VIP
       }
     };
 
-    const interval = window.setInterval(checkExpiry, 30_000);
-    return () => window.clearInterval(interval);
-  }, [session.isVip, session.expiresAt]);
+    const bootTimer = window.setTimeout(() => void verifyLiveSession(), 400);
+    const interval = window.setInterval(() => void verifyLiveSession(), 20_000);
+    const onFocus = () => void verifyLiveSession();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') void verifyLiveSession();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      window.clearTimeout(bootTimer);
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [session.isVip, session.code, session.sessionToken, session.expiresAt, clearLocalSession, showNotice]);
 
   const openVipModal = useCallback((reason?: string) => {
     setVipReason(reason ?? null);
@@ -126,9 +196,16 @@ export const VipProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const activateVipSession = useCallback(
-    (info: { label?: string; expiresAt?: string | null }) => {
+    (info: {
+      code?: string | null;
+      sessionToken?: string | null;
+      label?: string;
+      expiresAt?: string | null;
+    }) => {
       const next: StoredVipSession = {
         isVip: true,
+        code: info.code ?? null,
+        sessionToken: info.sessionToken ?? null,
         label: info.label ?? 'VIP วงแตก',
         expiresAt: info.expiresAt ?? null,
         activatedAt: Date.now(),
@@ -158,16 +235,21 @@ export const VipProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
         const data = (await res.json()) as {
           valid?: boolean;
+          code?: string;
+          sessionToken?: string | null;
+          transferred?: boolean;
           label?: string;
           expiresAt?: string | null;
           message?: string;
         };
         if (data.valid) {
           activateVipSession({
+            code: data.code ?? code.toUpperCase(),
+            sessionToken: data.sessionToken ?? null,
             label: data.label ?? 'VIP วงแตก',
             expiresAt: data.expiresAt ?? null,
           });
-          return { ok: true };
+          return { ok: true, transferred: Boolean(data.transferred) };
         }
         return { ok: false, message: data.message ?? 'รหัสไม่ถูกต้อง' };
       } catch {
@@ -178,17 +260,13 @@ export const VipProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const deactivateVip = useCallback(() => {
-    setSession({ isVip: false, label: null, expiresAt: null });
-    try {
-      localStorage.removeItem(VIP_STORAGE_KEY);
-    } catch {
-      // Ignore
-    }
-  }, []);
+    clearLocalSession();
+  }, [clearLocalSession]);
 
   const value = useMemo<VipContextValue>(
     () => ({
       isVip: session.isVip,
+      vipCode: session.code,
       vipLabel: session.label,
       vipExpiresAt: session.expiresAt,
       vipModalOpen,
@@ -219,5 +297,20 @@ export const VipProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ]
   );
 
-  return <VipContext.Provider value={value}>{children}</VipContext.Provider>;
+  return (
+    <VipContext.Provider value={value}>
+      {children}
+      {typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              className={`share-toast vip-notice-toast ${vipNotice ? 'is-visible' : ''}`}
+              role="status"
+            >
+              {vipNotice}
+            </div>,
+            document.body
+          )
+        : null}
+    </VipContext.Provider>
+  );
 };

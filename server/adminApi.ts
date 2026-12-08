@@ -227,6 +227,20 @@ async function processApi(
     return;
   }
 
+  // ==================== VIP SESSION CHECK (SINGLE ACTIVE DEVICE) ====================
+  if (pathname === '/api/vip/session/check' && method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const code = typeof body.code === 'string' ? body.code : '';
+      const sessionToken = typeof body.sessionToken === 'string' ? body.sessionToken : null;
+      const result = await adminStore.checkVipSession(code, sessionToken);
+      sendJson(res, 200, result);
+    } catch {
+      sendJson(res, 400, { valid: false, reason: 'not_found' });
+    }
+    return;
+  }
+
   // ==================== VIP WALLET ORDER SUBMIT ====================
   if (pathname === '/api/vip/order' && method === 'POST') {
     try {
@@ -250,6 +264,7 @@ async function processApi(
         planName: result.order.planName,
         amount: result.order.amount,
         vipCode: result.order.vipCode,
+        vipSessionToken: result.order.vipSessionToken ?? null,
         vipExpiresAt: result.order.vipExpiresAt,
       });
     } catch {
@@ -274,6 +289,7 @@ async function processApi(
       planName: order.planName,
       amount: order.amount,
       vipCode: order.vipCode,
+      vipSessionToken: order.vipSessionToken ?? null,
       vipExpiresAt: order.vipExpiresAt,
       rejectReason: order.rejectReason,
     });

@@ -38,6 +38,7 @@ interface ActiveOrderState {
   planName: string;
   amount: number;
   vipCode: string | null;
+  vipSessionToken?: string | null;
   vipExpiresAt: string | null;
   rejectReason: string | null;
 }
@@ -176,7 +177,12 @@ export const VipStorePage: React.FC<VipStorePageProps> = ({ onStartPlay }) => {
         if (!active || !data || !data.ok) return;
         setActiveOrder(data);
         if (data.status === 'approved' && data.vipCode) {
-          activateVipSession({ label: data.planName, expiresAt: data.vipExpiresAt });
+          activateVipSession({
+            code: data.vipCode,
+            sessionToken: data.vipSessionToken ?? null,
+            label: data.planName,
+            expiresAt: data.vipExpiresAt,
+          });
           try {
             sessionStorage.removeItem(PENDING_ORDER_KEY);
           } catch {
@@ -204,7 +210,12 @@ export const VipStorePage: React.FC<VipStorePageProps> = ({ onStartPlay }) => {
           if (!data || !data.ok) return;
           setActiveOrder(data);
           if (data.status === 'approved') {
-            activateVipSession({ label: data.planName, expiresAt: data.vipExpiresAt });
+            activateVipSession({
+              code: data.vipCode,
+              sessionToken: data.vipSessionToken ?? null,
+              label: data.planName,
+              expiresAt: data.vipExpiresAt,
+            });
             try {
               sessionStorage.removeItem(PENDING_ORDER_KEY);
             } catch {
@@ -268,6 +279,7 @@ export const VipStorePage: React.FC<VipStorePageProps> = ({ onStartPlay }) => {
         planName: data.planName ?? selectedPlan.name,
         amount: data.amount ?? selectedPlan.price,
         vipCode: data.vipCode ?? null,
+        vipSessionToken: data.vipSessionToken ?? null,
         vipExpiresAt: data.vipExpiresAt ?? null,
         rejectReason: data.rejectReason ?? null,
       };
@@ -277,6 +289,8 @@ export const VipStorePage: React.FC<VipStorePageProps> = ({ onStartPlay }) => {
 
       if (nextOrder.status === 'approved') {
         activateVipSession({
+          code: nextOrder.vipCode,
+          sessionToken: nextOrder.vipSessionToken ?? null,
           label: nextOrder.planName,
           expiresAt: nextOrder.vipExpiresAt,
         });
@@ -394,7 +408,7 @@ export const VipStorePage: React.FC<VipStorePageProps> = ({ onStartPlay }) => {
               {activeOrder.vipCode ? (
                 <div className="vip-issued-code-box">
                   <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                    รหัส VIP ของคุณ (ปลดล็อกให้เครื่องนี้อัตโนมัติแล้ว)
+                    บันทึกรหัสนี้ไว้! ย้ายเครื่องได้ตลอดเวลา (ใช้ได้ทีละ 1 เครื่อง)
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <code id="issued-vip-code" className="vip-issued-code">
