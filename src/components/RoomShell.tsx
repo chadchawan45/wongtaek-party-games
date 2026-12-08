@@ -1,6 +1,6 @@
-import React, { useId, useState } from 'react';
+import React, { useState } from 'react';
 import {
-  Crown,
+  ChevronRight,
   LogOut,
   QrCode,
   RotateCcw,
@@ -13,7 +13,6 @@ import { PUNISHMENT_PRESETS } from '../context/PartyContext';
 import { useRoom } from '../context/RoomContext';
 import type { RoomGameId } from '../types/room';
 import { soundEngine } from '../utils/sound';
-import { CopyButton } from './CopyButton';
 import { NativeDialog } from './NativeDialog';
 import { RoomInviteDialog } from './RoomInviteDialog';
 import { RoomOhanaGame } from '../room-games/RoomOhanaGame';
@@ -27,77 +26,19 @@ import { RoomPartyWheelGame } from '../room-games/RoomPartyWheelGame';
 interface RoomGameOption {
   id: Exclude<RoomGameId, 'lobby'>;
   title: string;
-  desc: string;
+  hint: string;
   emoji: string;
-  badge: string;
   accent: string;
-  softBg: string;
 }
 
 const ROOM_GAMES: RoomGameOption[] = [
-  {
-    id: 'ohana',
-    title: '🃏 ไพ่โอฮาน่า (OHANA)',
-    desc: 'จั่วไพ่ตามคิวบนมือถือตัวเอง พลิก 3 มิติพร้อมกันทุกจอ ครบทุกกฎ A–K!',
-    emoji: '🃏',
-    badge: 'ซิงก์ทุกจอ',
-    accent: '#ffb703',
-    softBg: 'var(--accent-amber-soft)',
-  },
-  {
-    id: 'spyfall',
-    title: '🕵️ สปายฟอล (Spyfall)',
-    desc: 'เด็ดสุดในโหมดห้อง! แต่ละคนดูบทบาทลับ & สถานที่บนมือถือตัวเองเลยไม่ต้องส่งเครื่อง!',
-    emoji: '🕵️',
-    badge: 'การ์ดลับส่วนตัว',
-    accent: '#22d3ee',
-    softBg: 'var(--accent-cyan-soft)',
-  },
-  {
-    id: 'truth-or-dare',
-    title: '🔥 กล้าหรือท้า (Truth or Dare)',
-    desc: 'คนโดนสุ่มกดเลือกกล้าหรือท้าบนเครื่องตัวเอง แถมเพื่อนแอบยัดโจทย์ลับเข้ากองได้!',
-    emoji: '🔥',
-    badge: 'แอบยัดโจทย์ได้',
-    accent: '#ff3b7f',
-    softBg: 'var(--accent-rose-soft)',
-  },
-  {
-    id: 'never-have-i-ever',
-    title: '🙊 ไม่เคย...เลย',
-    desc: 'ทุกคนกด "ฉันเคยทำ!" หรือ "ไม่เคย" บนมือถือตัวเอง ขึ้นโชว์สดว่าใครสารภาพบ้าง!',
-    emoji: '🙊',
-    badge: 'กดสารภาพสด',
-    accent: '#a855f7',
-    softBg: 'var(--accent-violet-soft)',
-  },
-  {
-    id: 'most-likely',
-    title: '👉 ใครมีแนวโน้มสุด',
-    desc: 'โหวตลับบนมือถือของแต่ละคน! โหวตครบแล้วเฉลยกราฟคะแนนพร้อมกันทั้งวง!',
-    emoji: '👉',
-    badge: 'โหวตลับทุกเครื่อง',
-    accent: '#10b981',
-    softBg: 'var(--accent-emerald-soft)',
-  },
-  {
-    id: 'time-bomb',
-    title: '💣 ระเบิดเวลาข้ามมือถือ',
-    desc: 'ระเบิดเด้งข้ามเครื่องทีละคน! จอมือถือคนถือระเบิดจะสั่นและแดง รีบตอบแล้วโยนต่อ!',
-    emoji: '💣',
-    badge: 'โยนข้ามเครื่องจริง',
-    accent: '#fb923c',
-    softBg: 'var(--accent-amber-soft)',
-  },
-  {
-    id: 'party-wheel',
-    title: '🎡 วงล้อวัดดวง',
-    desc: 'หมุนวงล้อบทลงโทษหรือสุ่มชื่อคนในห้อง วงล้อจะหมุนและหยุดช่องเดียวกันทุกจอ!',
-    emoji: '🎡',
-    badge: 'หมุนพร้อมกัน',
-    accent: '#ffb703',
-    softBg: 'var(--accent-amber-soft)',
-  },
+  { id: 'ohana', title: 'ไพ่โอฮาน่า', hint: 'จั่วไพ่ตามคิว ซิงก์ทุกจอ', emoji: '🃏', accent: '#ffb703' },
+  { id: 'spyfall', title: 'สปายฟอล', hint: 'ดูบทบาทลับบนมือถือตัวเอง', emoji: '🕵️', accent: '#22d3ee' },
+  { id: 'truth-or-dare', title: 'กล้าหรือท้า', hint: 'สุ่มคนโดน เลือกบนเครื่องตัวเอง', emoji: '🔥', accent: '#ff3b7f' },
+  { id: 'never-have-i-ever', title: 'ไม่เคย...เลย', hint: 'กดสารภาพสดบนมือถือ', emoji: '🙊', accent: '#a855f7' },
+  { id: 'most-likely', title: 'ใครมีแนวโน้มสุด', hint: 'โหวตลับแล้วเฉลยพร้อมกัน', emoji: '👉', accent: '#10b981' },
+  { id: 'time-bomb', title: 'ระเบิดเวลา', hint: 'โยนระเบิดข้ามมือถือ', emoji: '💣', accent: '#fb923c' },
+  { id: 'party-wheel', title: 'วงล้อวัดดวง', hint: 'หมุนพร้อมกันทุกเครื่อง', emoji: '🎡', accent: '#ffb703' },
 ];
 
 export const RoomShell: React.FC = () => {
@@ -115,7 +56,6 @@ export const RoomShell: React.FC = () => {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [punishmentOpen, setPunishmentOpen] = useState(false);
   const [customPunishmentDraft, setCustomPunishmentDraft] = useState('');
-  const codeSpanId = useId();
 
   if (!room) return null;
 
@@ -123,42 +63,25 @@ export const RoomShell: React.FC = () => {
 
   return (
     <div>
-      {/* Sticky Room Control Strip */}
-      <div className="room-top-bar" role="region" aria-label="ข้อมูลห้องออนไลน์">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-          <span
-            className={`rule-chip ${status === 'connected' ? 'rule-chip-cyan' : 'rule-chip-danger'}`}
-          >
-            {status === 'connected' ? (
-              <Wifi size={14} aria-hidden="true" />
-            ) : (
-              <WifiOff size={14} aria-hidden="true" />
-            )}
-            <span>
-              ห้อง{' '}
-              <strong
-                id={codeSpanId}
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: '1.08rem',
-                  letterSpacing: '0.1em',
-                }}
-              >
-                {room.code}
-              </strong>
-            </span>
-          </span>
-
-          <CopyButton
-            targetId={codeSpanId}
-            label="คัดลอกเลข"
-            ariaLabel="คัดลอกเลขห้อง 4 หลัก"
-          />
-
-          <span className="rule-chip">
-            🟢 ออนไลน์ {connectedCount}/{room.members.length} คน
-          </span>
-        </div>
+      {/* Slim Single-Row Room Bar */}
+      <div className="room-top-bar" role="region" aria-label="ข้อมูลห้อง">
+        <button
+          type="button"
+          className="room-code-pill"
+          onClick={() => {
+            soundEngine.playTap();
+            setInviteOpen(true);
+          }}
+          aria-label={`ห้อง ${room.code} กดเพื่อดู QR และคัดลอก`}
+        >
+          {status === 'connected' ? (
+            <Wifi size={14} aria-hidden="true" />
+          ) : (
+            <WifiOff size={14} aria-hidden="true" />
+          )}
+          <span style={{ letterSpacing: '0.08em' }}>#{room.code}</span>
+          <span style={{ opacity: 0.75, fontSize: '0.8rem' }}>· {connectedCount} คน</span>
+        </button>
 
         <div className="nav-controls">
           <button
@@ -170,198 +93,118 @@ export const RoomShell: React.FC = () => {
             }}
           >
             <QrCode size={15} aria-hidden="true" />
-            QR ชวนเพื่อน
+            ชวน
           </button>
 
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
+            className="nav-pill icon-only"
+            aria-label="กติกาห้อง"
             onClick={() => {
               soundEngine.playTap();
               setCustomPunishmentDraft(room.punishment.customText);
               setPunishmentOpen(true);
             }}
           >
-            <Scale size={15} aria-hidden="true" />
-            {activePunishmentEmoji} กติกาห้อง
+            <Scale size={16} aria-hidden="true" />
           </button>
 
           <button
             type="button"
-            className="btn btn-ghost btn-sm"
+            className="nav-pill icon-only"
             style={{ color: '#ff85b3' }}
+            aria-label="ออกจากห้อง"
             onClick={() => {
               soundEngine.playTap();
               leaveRoom();
             }}
           >
-            <LogOut size={15} aria-hidden="true" />
-            ออกจากห้อง
+            <LogOut size={16} aria-hidden="true" />
           </button>
         </div>
       </div>
 
       {/* LOBBY VIEW */}
       {room.activeGame === 'lobby' ? (
-        <div style={{ display: 'grid', gap: '1.35rem' }}>
-          {/* Big Lobby Header & Live Members */}
-          <section className="surface-card" style={{ display: 'grid', gap: '1rem' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '0.75rem',
-                flexWrap: 'wrap',
-              }}
-            >
-              <div>
-                <h1
-                  style={{
-                    margin: 0,
-                    fontFamily: 'var(--font-display)',
-                    fontSize: 'clamp(1.4rem, 3.6vw, 1.95rem)',
-                  }}
-                >
-                  🍻 ล็อบบี้ห้อง #{room.code}
-                </h1>
-                <p style={{ margin: '0.2rem 0 0', color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
-                  {isHost
-                    ? 'คุณคือหัวห้อง! รอเพื่อนเข้าครบแล้วกดเลือกเกมด้านล่างเพื่อเริ่มพร้อมกันทุกเครื่องเลย'
-                    : 'เข้ามาในห้องแล้ว! รอหัวห้องกดเลือกเกม หน้าจอคุณจะเข้าเกมอัตโนมัติทันที'}
-                </p>
-              </div>
-
-              <div className="pill-group">
-                <span className="rule-chip rule-chip-amber">
-                  {activePunishmentEmoji} {activePunishmentText}
-                </span>
-                {room.noPointingRule ? (
-                  <span className="rule-chip rule-chip-danger">🚫 ห้ามชี้นิ้ว</span>
-                ) : null}
-              </div>
+        <div className="hub">
+          {/* Compact Members Strip */}
+          <section className="surface-card" style={{ display: 'grid', gap: '0.7rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+              <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.02rem' }}>
+                สมาชิกในห้อง ({room.members.length} คน)
+              </strong>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                {activePunishmentEmoji} {activePunishmentText}
+              </span>
             </div>
 
-            {/* Live Members Grid */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(185px, 1fr))',
-                gap: '0.55rem',
-              }}
-            >
+            <div className="pill-group">
               {room.members.map((m) => {
                 const isMemberHost = m.id === room.hostId;
                 const isMe = m.id === memberId;
                 return (
-                  <div
+                  <span
                     key={m.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.5rem',
-                      padding: '0.65rem 0.8rem',
-                      borderRadius: 'var(--radius-md)',
-                      background: isMe ? 'var(--accent-cyan-soft)' : 'var(--bg-surface)',
-                      border: isMe
-                        ? '1px solid rgba(34, 211, 238, 0.55)'
-                        : '1px solid var(--border-subtle)',
-                      opacity: m.connected ? 1 : 0.55,
-                    }}
+                    className={`rule-chip ${isMe ? 'rule-chip-cyan' : ''}`}
+                    style={{ opacity: m.connected ? 1 : 0.5 }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minInlineSize: 0 }}>
-                      <span style={{ fontSize: '1.35rem' }} aria-hidden="true">
-                        {m.avatar}
-                      </span>
-                      <div style={{ minInlineSize: 0 }}>
-                        <div
-                          style={{
-                            fontFamily: 'var(--font-display)',
-                            fontWeight: 700,
-                            whiteSpace: 'nowrap',
-                            overflow: 'clip',
-                            textOverflow: 'ellipsis',
-                          }}
-                        >
-                          {m.name} {isMe ? '(คุณ)' : ''}
-                        </div>
-                        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                          {isMemberHost ? '👑 หัวห้อง' : m.connected ? '🟢 ออนไลน์' : '⚪ หลุดชั่วคราว'}
-                          {m.penalties > 0 ? ` · โดน ${m.penalties}` : ''}
-                        </div>
-                      </div>
-                    </div>
-
+                    <span aria-hidden="true">{m.avatar}</span>
+                    <span>
+                      {m.name}
+                      {isMemberHost ? ' 👑' : ''}
+                    </span>
                     {isHost && !isMe ? (
                       <button
                         type="button"
-                        className="btn btn-ghost btn-sm"
-                        style={{ paddingInline: '0.4rem', color: '#ff85b3' }}
-                        aria-label={`นำ ${m.name} ออกจากห้อง`}
+                        aria-label={`นำ ${m.name} ออก`}
                         onClick={() => sendAction({ type: 'kick_member', targetMemberId: m.id })}
+                        style={{
+                          background: 'transparent',
+                          border: 0,
+                          padding: '0 0.15rem',
+                          color: '#ff85b3',
+                        }}
                       >
-                        <UserX size={15} aria-hidden="true" />
+                        <UserX size={13} aria-hidden="true" />
                       </button>
                     ) : null}
-                  </div>
+                  </span>
                 );
               })}
             </div>
           </section>
 
-          {/* 7-Game Launcher Grid */}
-          <div>
-            <div className="section-heading">
-              <h2>
-                🎮 เลือกเกมที่จะเล่นด้วยกันทุกเครื่อง{' '}
-                {isHost ? '(แตะเพื่อเริ่มเลย!)' : '(รอหัวห้องเลือก)'}
-              </h2>
-              <span>{room.members.length} คนในห้องพร้อมลุย</span>
-            </div>
-
-            <div className="games-grid">
-              {ROOM_GAMES.map((g) => (
+          {/* Clean Mobile Game List */}
+          <h2 className="hub-section-title">
+            {isHost ? 'เลือกเกมที่จะเล่นพร้อมกัน' : 'รอหัวห้องเลือกเกม...'}
+          </h2>
+          <ul className="game-list" role="list">
+            {ROOM_GAMES.map((g) => (
+              <li key={g.id}>
                 <button
-                  key={g.id}
                   type="button"
                   disabled={!isHost}
-                  className="game-tile"
-                  style={
-                    {
-                      '--tile-accent': g.accent,
-                      '--tile-soft': g.softBg,
-                      opacity: isHost ? 1 : 0.85,
-                      cursor: isHost ? 'pointer' : 'default',
-                    } as React.CSSProperties
-                  }
+                  className="game-row"
+                  style={{ '--row-accent': g.accent } as React.CSSProperties}
                   onClick={() => {
                     soundEngine.playTap();
                     sendAction({ type: 'select_game', game: g.id });
                   }}
                 >
-                  <div className="game-tile-head">
-                    <span className="game-tile-icon" aria-hidden="true">
-                      {g.emoji}
-                    </span>
-                    <span className="game-tile-tag">{g.badge}</span>
-                  </div>
-                  <h3 className="game-tile-title">{g.title}</h3>
-                  <p className="game-tile-desc">{g.desc}</p>
-                  <div className="game-tile-foot">
-                    <span>
-                      {g.id === 'spyfall' && room.members.length < 3
-                        ? 'แนะนำ 3 คนขึ้นไป'
-                        : 'พร้อมเล่นทันที'}
-                    </span>
-                    <span className="game-tile-cta">
-                      {isHost ? 'เริ่มเกมนี้ →' : 'รอหัวห้อง'}
-                    </span>
-                  </div>
+                  <span className="game-row-icon" aria-hidden="true">
+                    {g.emoji}
+                  </span>
+                  <span className="game-row-body">
+                    <span className="game-row-title">{g.title}</span>
+                    <span className="game-row-hint">{g.hint}</span>
+                  </span>
+                  {isHost ? (
+                    <ChevronRight size={20} aria-hidden="true" className="game-row-chevron" />
+                  ) : null}
                 </button>
-              ))}
-            </div>
-          </div>
+              </li>
+            ))}
+          </ul>
         </div>
       ) : null}
 
@@ -385,7 +228,7 @@ export const RoomShell: React.FC = () => {
       <NativeDialog
         open={punishmentOpen}
         onClose={() => setPunishmentOpen(false)}
-        title={`⚖️ กติกา & บทลงโทษของห้อง #${room.code}`}
+        title={`⚖️ กติกาห้อง #${room.code}`}
         footer={
           <>
             {isHost ? (
@@ -394,7 +237,7 @@ export const RoomShell: React.FC = () => {
                 className="btn btn-secondary btn-sm"
                 onClick={() => sendAction({ type: 'reset_penalties' })}
               >
-                <RotateCcw size={15} aria-hidden="true" /> รีเซ็ตยอดโดนทั้งห้อง
+                <RotateCcw size={15} aria-hidden="true" /> รีเซ็ตยอดโดน
               </button>
             ) : null}
             <button
@@ -402,12 +245,12 @@ export const RoomShell: React.FC = () => {
               className="btn btn-primary btn-sm"
               onClick={() => setPunishmentOpen(false)}
             >
-              เสร็จสิ้น
+              เสร็จ
             </button>
           </>
         }
       >
-        <div style={{ display: 'grid', gap: '0.55rem', marginBlockEnd: '1rem' }}>
+        <div style={{ display: 'grid', gap: '0.5rem', marginBlockEnd: '0.9rem' }}>
           {PUNISHMENT_PRESETS.map((preset) => {
             const active = room.punishment.preset === preset.id;
             return (
@@ -424,7 +267,7 @@ export const RoomShell: React.FC = () => {
                 }
                 style={{
                   display: 'flex',
-                  alignItems: 'flex-start',
+                  alignItems: 'center',
                   gap: '0.7rem',
                   padding: '0.7rem 0.85rem',
                   borderRadius: 'var(--radius-md)',
@@ -435,13 +278,13 @@ export const RoomShell: React.FC = () => {
                   textAlign: 'start',
                 }}
               >
-                <span style={{ fontSize: '1.35rem' }} aria-hidden="true">
+                <span style={{ fontSize: '1.3rem' }} aria-hidden="true">
                   {preset.emoji}
                 </span>
                 <div>
                   <strong style={{ fontFamily: 'var(--font-display)' }}>{preset.label}</strong>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                    {preset.description}
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                    {preset.shortAction}
                   </div>
                 </div>
               </button>
@@ -450,11 +293,11 @@ export const RoomShell: React.FC = () => {
         </div>
 
         {room.punishment.preset === 'custom' ? (
-          <div className="field-row" style={{ marginBlockEnd: '1rem' }}>
+          <div className="field-row" style={{ marginBlockEnd: '0.9rem' }}>
             <input
               type="text"
               className="text-input"
-              placeholder="พิมพ์บทลงโทษของห้องนี้..."
+              placeholder="พิมพ์บทลงโทษ..."
               value={customPunishmentDraft}
               onChange={(e) => setCustomPunishmentDraft(e.target.value)}
             />
@@ -469,7 +312,7 @@ export const RoomShell: React.FC = () => {
                 })
               }
             >
-              อัปเดต
+              บันทึก
             </button>
           </div>
         ) : null}
@@ -480,30 +323,20 @@ export const RoomShell: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '0.75rem',
-            padding: '0.75rem 0.9rem',
+            padding: '0.75rem 0.85rem',
             borderRadius: 'var(--radius-md)',
             background: room.noPointingRule ? 'var(--accent-rose-soft)' : 'var(--bg-surface)',
             border: '1px solid var(--border-subtle)',
           }}
         >
-          <div>
-            <strong>🚫 กฎห้ามชี้นิ้วตลอดเกม</strong>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              แสดงแจ้งเตือนพร้อมกันบนมือถือทุกคน
-            </div>
-          </div>
+          <strong>🚫 กฎห้ามชี้นิ้วตลอดเกม</strong>
           <button
             type="button"
             className={`btn btn-sm ${room.noPointingRule ? 'btn-rose' : 'btn-secondary'}`}
             onClick={() => sendAction({ type: 'toggle_no_pointing' })}
           >
-            {room.noPointingRule ? 'เปิดอยู่' : 'ปิดอยู่'}
+            {room.noPointingRule ? 'เปิด' : 'ปิด'}
           </button>
-        </div>
-
-        <div style={{ marginBlockStart: '1rem', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-          <Crown size={14} style={{ display: 'inline', verticalAlign: '-2px' }} aria-hidden="true" />{' '}
-          ทุกคนในห้องสามารถแตะชื่อเพื่อนด้านล่างแต่ละเกมเพื่อบันทึกสถิติคนโดนได้ทันที
         </div>
       </NativeDialog>
     </div>

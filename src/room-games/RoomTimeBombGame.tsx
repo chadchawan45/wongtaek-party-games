@@ -5,20 +5,13 @@ import { useRoom } from '../context/RoomContext';
 import { RoomPenaltyBar } from './RoomPenaltyBar';
 
 const SPEED_LABELS: Record<BombSpeed, string> = {
-  short: '⚡ สั้นลุ้นไว (12–24 วิ)',
+  short: '⚡ สั้น (12–24 วิ)',
   normal: '💣 ปกติ (20–40 วิ)',
-  long: '🔥 ยาววัดกึ๋น (32–58 วิ)',
+  long: '🔥 ยาว (32–58 วิ)',
 };
 
 export const RoomTimeBombGame: React.FC = () => {
-  const {
-    room,
-    memberId,
-    isHost,
-    sendAction,
-    activePunishmentEmoji,
-    activePunishmentText,
-  } = useRoom();
+  const { room, memberId, isHost, sendAction } = useRoom();
 
   if (!room) return null;
   const tb = room.timeBomb;
@@ -27,41 +20,34 @@ export const RoomTimeBombGame: React.FC = () => {
   const iHoldBomb = tb.phase === 'running' && tb.holderId === memberId;
 
   return (
-    <div>
-      <div className="game-header-bar">
+    <div style={{ display: 'grid', gap: '0.85rem' }}>
+      <div className="game-header-bar" style={{ marginBlockEnd: 0 }}>
         <div className="game-header-left">
           {isHost ? (
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="nav-pill icon-only"
+              aria-label="กลับล็อบบี้"
               onClick={() => sendAction({ type: 'select_game', game: 'lobby' })}
             >
               <ArrowLeft size={16} aria-hidden="true" />
-              เปลี่ยนเกม
             </button>
           ) : null}
-          <div>
-            <h1 className="game-page-title">💣 ระเบิดเวลาข้ามมือถือ!</h1>
-            <p className="game-page-sub">
-              ระเบิดจะเด้งมาที่จอมือถือทีละคน! ตอบคำให้ไวแล้วกดโยนต่อไปเครื่องเพื่อน •{' '}
-              {activePunishmentEmoji} {activePunishmentText}
-            </p>
-          </div>
+          <h1 className="game-page-title">💣 ระเบิดเวลา</h1>
         </div>
-
         {isHost && tb.phase === 'running' ? (
           <button
             type="button"
             className="btn btn-secondary btn-sm"
             onClick={() => sendAction({ type: 'bomb_reset' })}
           >
-            <RotateCcw size={15} aria-hidden="true" /> หยุดระเบิด
+            <RotateCcw size={15} aria-hidden="true" /> หยุด
           </button>
         ) : null}
       </div>
 
       {tb.phase === 'ready' ? (
-        <div className="pill-group" style={{ marginBlockEnd: '1.15rem' }}>
+        <div className="pill-scroll">
           {(['short', 'normal', 'long'] as BombSpeed[]).map((sp) => (
             <button
               key={sp}
@@ -91,15 +77,15 @@ export const RoomTimeBombGame: React.FC = () => {
             : undefined,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-          <span className="rule-chip rule-chip-amber">หมวดหมู่รอบนี้</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <span className="rule-chip rule-chip-amber">หมวดหมู่</span>
           {tb.phase === 'ready' ? (
             <button
               type="button"
               className="btn btn-ghost btn-sm"
               onClick={() => sendAction({ type: 'bomb_new_category' })}
             >
-              <Dices size={15} aria-hidden="true" /> สุ่มหมวดใหม่
+              <Dices size={15} aria-hidden="true" /> เปลี่ยน
             </button>
           ) : null}
         </div>
@@ -108,58 +94,40 @@ export const RoomTimeBombGame: React.FC = () => {
 
         {tb.phase === 'ready' ? (
           <>
-            <div className="bomb-orb" aria-hidden="true">
-              💣
-            </div>
-            <p style={{ margin: 0, color: 'var(--text-secondary)', maxInlineSize: '44ch' }}>
-              พอกดจุดชนวน ระบบจะโยนระเบิดไปที่มือถือเพื่อนคนแรกแบบสุ่ม! ตอบคำออกเสียงให้เพื่อนได้ยิน
-              แล้วกดปุ่มโยนระเบิดข้ามไปมือถือคนถัดไปก่อนมันจะดังตู้ม!
-            </p>
+            <div className="bomb-orb" aria-hidden="true">💣</div>
             {isHost ? (
               <button
                 type="button"
-                className="btn btn-rose btn-lg"
+                className="btn btn-rose btn-lg btn-block"
                 onClick={() => sendAction({ type: 'bomb_start' })}
               >
-                <Play size={20} aria-hidden="true" /> จุดชนวนระเบิดเลย!
+                <Play size={19} aria-hidden="true" /> จุดชนวนระเบิด!
               </button>
             ) : (
-              <span className="rule-chip rule-chip-amber">⏳ รอหัวห้องจุดชนวนระเบิด...</span>
+              <span className="rule-chip rule-chip-amber">⏳ รอหัวห้องจุดชนวน...</span>
             )}
           </>
         ) : null}
 
         {tb.phase === 'running' ? (
           <>
-            <div className={`bomb-orb ${iHoldBomb ? 'is-ticking' : ''}`} aria-hidden="true">
-              💣
-            </div>
-
+            <div className={`bomb-orb ${iHoldBomb ? 'is-ticking' : ''}`} aria-hidden="true">💣</div>
             {iHoldBomb ? (
               <>
-                <span
-                  className="rule-chip rule-chip-danger"
-                  style={{ fontSize: '1.1rem', padding: '0.5rem 1.1rem' }}
-                >
-                  🚨 ระเบิดอยู่ที่มือถือคุณ!! รีบตอบแล้วกดโยนเลย!
-                </span>
+                <span className="rule-chip rule-chip-danger">🚨 ระเบิดอยู่ที่คุณ! รีบตอบแล้วโยนต่อ!</span>
                 <button
                   type="button"
-                  className="btn btn-primary btn-lg"
-                  style={{ inlineSize: 'min(100%, 340px)', minBlockSize: '4.1rem', fontSize: '1.3rem' }}
+                  className="btn btn-primary btn-lg btn-block"
+                  style={{ minBlockSize: '4rem', fontSize: '1.22rem' }}
                   onClick={() => sendAction({ type: 'bomb_pass' })}
                 >
-                  <Send size={22} aria-hidden="true" /> ตอบแล้ว! โยนระเบิดต่อ 👉
+                  <Send size={21} aria-hidden="true" /> ตอบแล้ว! โยนต่อ 👉
                 </button>
               </>
             ) : (
               <>
-                <span
-                  className="rule-chip rule-chip-amber"
-                  style={{ fontSize: '1.05rem', padding: '0.5rem 1.1rem' }}
-                >
-                  🔥 ระเบิดกำลังอยู่ที่: <strong>{holder?.avatar} {holder?.name}</strong> (โยนแล้ว{' '}
-                  {tb.passes} ครั้ง)
+                <span className="rule-chip rule-chip-amber">
+                  🔥 อยู่ที่ {holder?.avatar} {holder?.name} · โยนแล้ว {tb.passes}
                 </span>
                 {isHost ? (
                   <button
@@ -167,7 +135,7 @@ export const RoomTimeBombGame: React.FC = () => {
                     className="btn btn-secondary btn-sm"
                     onClick={() => sendAction({ type: 'bomb_pass' })}
                   >
-                    โยนต่อแทน {holder?.name} (หัวห้อง)
+                    โยนต่อแทน {holder?.name}
                   </button>
                 ) : null}
               </>
@@ -187,40 +155,28 @@ export const RoomTimeBombGame: React.FC = () => {
             >
               💥
             </div>
-            <h3
-              style={{
-                margin: 0,
-                fontFamily: 'var(--font-display)',
-                fontSize: 'clamp(1.75rem, 5vw, 2.5rem)',
-                color: '#ff6b9d',
-              }}
-            >
-              ตู้มมม! ระเบิดคามือ {explodedVictim?.avatar} {explodedVictim?.name}!
+            <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.75rem', color: '#ff6b9d' }}>
+              ตู้ม! ระเบิดคามือ {explodedVictim?.avatar} {explodedVictim?.name}!
             </h3>
-            <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
-              รอดมาได้ {tb.passes} คำในหมวดนี้ • บันทึกบทลงโทษ +1 ให้ {explodedVictim?.name} แล้ว!
-            </p>
             {isHost ? (
-              <div className="pill-group" style={{ justifyContent: 'center' }}>
+              <div className="action-stack two-col">
                 <button
                   type="button"
                   className="btn btn-rose btn-lg"
                   onClick={() => sendAction({ type: 'bomb_reset' })}
                 >
-                  <Flame size={20} aria-hidden="true" /> สุ่มหมวดรอบต่อไป
+                  <Flame size={18} aria-hidden="true" /> เปลี่ยนหมวด
                 </button>
                 <button
                   type="button"
-                  className="btn btn-secondary"
+                  className="btn btn-secondary btn-lg"
                   onClick={() => sendAction({ type: 'bomb_start' })}
                 >
-                  <Bomb size={18} aria-hidden="true" /> จุดชนวนหมวดเดิมอีกรอบ
+                  <Bomb size={18} aria-hidden="true" /> เล่นอีกรอบ
                 </button>
               </div>
             ) : (
-              <span style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-                รอหัวห้องเริ่มรอบถัดไป...
-              </span>
+              <span style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>รอหัวห้องเริ่มรอบใหม่...</span>
             )}
           </>
         ) : null}

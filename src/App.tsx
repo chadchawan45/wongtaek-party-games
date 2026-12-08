@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Scale, Smartphone, Users, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Scale, Users, Volume2, VolumeX } from 'lucide-react';
 import { useParty } from './context/PartyContext';
 import { PartyProvider } from './context/PartyProvider';
 import { useRoom } from './context/RoomContext';
@@ -29,14 +29,7 @@ function readRoomCodeFromUrl(): string {
 }
 
 const PartyAppShell: React.FC = () => {
-  const {
-    players,
-    soundEnabled,
-    toggleSound,
-    activePunishmentEmoji,
-    activePunishmentLabel,
-  } = useParty();
-
+  const { soundEnabled, toggleSound, activePunishmentEmoji, players } = useParty();
   const { room } = useRoom();
 
   const [initialUrlCode] = useState<string>(() => readRoomCodeFromUrl());
@@ -48,6 +41,7 @@ const PartyAppShell: React.FC = () => {
   const [punishmentModalOpen, setPunishmentModalOpen] = useState(false);
 
   const inActiveRoom = Boolean(room);
+  const isAtHome = !inActiveRoom && viewMode === 'local' && activeGame === 'hub';
 
   const goHome = () => {
     setViewMode('local');
@@ -70,57 +64,50 @@ const PartyAppShell: React.FC = () => {
     <div className="app-shell">
       <header className="top-nav">
         <div className="top-nav-inner">
-          <button
-            type="button"
-            className="brand-btn"
-            onClick={() => {
-              soundEngine.playTap();
-              if (!inActiveRoom) goHome();
-            }}
-            aria-label="WONG TAEK รวมเกมวงเหล้า"
-          >
-            <span className="brand-badge" aria-hidden="true">
-              🍻
-            </span>
-            <span>
-              <span className="brand-title">WONG TAEK วงแตก</span>
-              <span className="brand-sub">
-                {inActiveRoom
-                  ? `โหมดห้องออนไลน์ #${room?.code}`
-                  : 'ไพ่โอฮาน่า & รวมเกมปาร์ตี้ 7 เกม'}
+          {!isAtHome && !inActiveRoom ? (
+            <button
+              type="button"
+              className="nav-pill"
+              onClick={() => {
+                soundEngine.playTap();
+                goHome();
+              }}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>หน้าหลัก</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="brand-btn"
+              onClick={() => {
+                soundEngine.playTap();
+                if (!inActiveRoom) goHome();
+              }}
+              aria-label="WONG TAEK วงแตก"
+            >
+              <span className="brand-badge" aria-hidden="true">
+                🍻
               </span>
-            </span>
-          </button>
+              <span className="brand-title">วงแตก</span>
+            </button>
+          )}
 
-          <nav className="nav-controls" aria-label="ตั้งค่าวงและห้อง">
-            {!inActiveRoom ? (
+          <nav className="nav-controls" aria-label="ตั้งค่าด่วน">
+            {!inActiveRoom && !isAtHome && viewMode === 'local' ? (
               <>
                 <button
                   type="button"
-                  className="nav-pill nav-pill-cyan"
-                  onClick={() => {
-                    soundEngine.playTap();
-                    openRoomMode();
-                  }}
-                >
-                  <Smartphone size={15} aria-hidden="true" />
-                  <span>ห้องหลายเครื่อง</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="nav-pill nav-pill-amber"
+                  className="nav-pill icon-only"
                   onClick={() => {
                     soundEngine.playTap();
                     setPunishmentModalOpen(true);
                   }}
-                  title={`โหมดบทลงโทษ: ${activePunishmentLabel}`}
+                  aria-label="ตั้งค่าบทลงโทษ"
+                  title="ตั้งค่าบทลงโทษ"
                 >
-                  <Scale size={15} aria-hidden="true" />
                   <span aria-hidden="true">{activePunishmentEmoji}</span>
-                  <span>บทลงโทษ</span>
                 </button>
-
                 <button
                   type="button"
                   className="nav-pill"
@@ -128,19 +115,35 @@ const PartyAppShell: React.FC = () => {
                     soundEngine.playTap();
                     setPlayersModalOpen(true);
                   }}
+                  aria-label={`จัดการผู้เล่น (${players.length} คน)`}
                 >
                   <Users size={15} aria-hidden="true" />
-                  <span>ในวง {players.length} คน</span>
+                  <span>{players.length}</span>
                 </button>
               </>
+            ) : null}
+
+            {isAtHome ? (
+              <button
+                type="button"
+                className="nav-pill icon-only"
+                onClick={() => {
+                  soundEngine.playTap();
+                  setPunishmentModalOpen(true);
+                }}
+                aria-label="ตั้งค่าบทลงโทษและกฎ"
+                title="ตั้งค่าบทลงโทษ"
+              >
+                <Scale size={17} aria-hidden="true" />
+              </button>
             ) : null}
 
             <button
               type="button"
               className="nav-pill icon-only"
               onClick={toggleSound}
-              aria-label={soundEnabled ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
-              title={soundEnabled ? 'เสียงเอฟเฟกต์: เปิด' : 'เสียงเอฟเฟกต์: ปิด'}
+              aria-label={soundEnabled ? 'ปิดเสียง' : 'เปิดเสียง'}
+              title={soundEnabled ? 'ปิดเสียง' : 'เปิดเสียง'}
             >
               {soundEnabled ? (
                 <Volume2 size={17} aria-hidden="true" />

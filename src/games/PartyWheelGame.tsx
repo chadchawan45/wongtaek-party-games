@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Plus, RotateCw, Trash2 } from 'lucide-react';
+import { Plus, RotateCw, Trash2 } from 'lucide-react';
 import { DEFAULT_PUNISHMENT_SLICES, WHEEL_COLORS } from '../data/wheelData';
 import type { WheelSlice } from '../types/party';
 import { createId } from '../utils/shuffle';
@@ -23,7 +23,7 @@ function loadCustomSlices(): WheelSlice[] {
       if (Array.isArray(parsed) && parsed.length >= 2) return parsed;
     }
   } catch {
-    // Ignore storage error
+    // Ignore
   }
   return [
     { id: 'cw-1', label: 'หมดแก้ว 1 ที', color: WHEEL_COLORS[0] },
@@ -33,8 +33,8 @@ function loadCustomSlices(): WheelSlice[] {
   ];
 }
 
-export const PartyWheelGame: React.FC<PartyWheelGameProps> = ({ onBack }) => {
-  const { players, activePunishmentEmoji, activePunishmentText } = useParty();
+export const PartyWheelGame: React.FC<PartyWheelGameProps> = () => {
+  const { players } = useParty();
 
   const [mode, setMode] = useState<WheelMode>('punishment');
   const [customSlices, setCustomSlices] = useState<WheelSlice[]>(() => loadCustomSlices());
@@ -64,19 +64,16 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = ({ onBack }) => {
     try {
       localStorage.setItem(CUSTOM_WHEEL_KEY, JSON.stringify(customSlices));
     } catch {
-      // Ignore storage error
+      // Ignore
     }
   }, [customSlices]);
 
   useEffect(() => {
     return () => {
-      if (animFrameRef.current !== null) {
-        cancelAnimationFrame(animFrameRef.current);
-      }
+      if (animFrameRef.current !== null) cancelAnimationFrame(animFrameRef.current);
     };
   }, []);
 
-  // Draw crisp HiDPI wheel whenever slices or rotation update
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || activeSlices.length === 0) return;
@@ -100,20 +97,16 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = ({ onBack }) => {
       const startAngle = rotation + i * sliceAngle - Math.PI / 2;
       const endAngle = startAngle + sliceAngle;
 
-      // Slice fill
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.arc(cx, cy, radius, startAngle, endAngle);
       ctx.closePath();
       ctx.fillStyle = slice.color;
       ctx.fill();
-
-      // Crisp separator line
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#120d21';
       ctx.stroke();
 
-      // Label text
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(startAngle + sliceAngle / 2);
@@ -121,9 +114,7 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = ({ onBack }) => {
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#0d0816';
       ctx.font = `700 ${activeSlices.length > 10 ? 20 : 25}px "Kanit", "IBM Plex Sans Thai", sans-serif`;
-
       const text = slice.label.length > 16 ? `${slice.label.slice(0, 15)}…` : slice.label;
-      // Subtle white outline for contrast on darker hues
       ctx.lineWidth = 5;
       ctx.strokeStyle = 'rgba(255,255,255,0.75)';
       ctx.strokeText(text, radius - 28, 0);
@@ -131,7 +122,6 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = ({ onBack }) => {
       ctx.restore();
     });
 
-    // Center hub cap
     ctx.beginPath();
     ctx.arc(cx, cy, 46, 0, Math.PI * 2);
     ctx.fillStyle = '#161026';
@@ -154,27 +144,22 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = ({ onBack }) => {
 
     const sliceAngle = (Math.PI * 2) / activeSlices.length;
     const startRot = rotationRef.current;
-    // Spin 5 to 8 full turns + random offset
-    const extraSpins = (5 + Math.random() * 3) * Math.PI * 2;
-    const targetRot = startRot + extraSpins;
+    const targetRot = startRot + (5 + Math.random() * 3) * Math.PI * 2;
     const duration = 4200;
     const startTime = performance.now();
     let lastSliceIdx = -1;
 
     const animate = (now: number) => {
-      const elapsed = now - startTime;
-      const t = Math.min(1, elapsed / duration);
-      // Cubic ease-out deceleration
+      const t = Math.min(1, (now - startTime) / duration);
       const eased = 1 - Math.pow(1 - t, 3.6);
       const current = startRot + (targetRot - startRot) * eased;
-
       rotationRef.current = current;
       setRotation(current);
 
       const normalized = ((Math.PI * 2 - (current % (Math.PI * 2))) + Math.PI * 2) % (Math.PI * 2);
-      const currentSliceIdx = Math.floor(normalized / sliceAngle) % activeSlices.length;
-      if (currentSliceIdx !== lastSliceIdx) {
-        lastSliceIdx = currentSliceIdx;
+      const idx = Math.floor(normalized / sliceAngle) % activeSlices.length;
+      if (idx !== lastSliceIdx) {
+        lastSliceIdx = idx;
         soundEngine.playWheelTick();
       }
 
@@ -182,8 +167,7 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = ({ onBack }) => {
         animFrameRef.current = requestAnimationFrame(animate);
       } else {
         setIsSpinning(false);
-        const finalSlice = activeSlices[currentSliceIdx];
-        setWinner(finalSlice);
+        setWinner(activeSlices[idx]);
         soundEngine.playSuccess();
       }
     };
@@ -198,42 +182,16 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = ({ onBack }) => {
     soundEngine.playTap();
     setCustomSlices((prev) => [
       ...prev,
-      {
-        id: createId('slice'),
-        label: clean,
-        color: WHEEL_COLORS[prev.length % WHEEL_COLORS.length],
-      },
+      { id: createId('slice'), label: clean, color: WHEEL_COLORS[prev.length % WHEEL_COLORS.length] },
     ]);
     setNewSliceLabel('');
   };
 
   return (
-    <div>
-      <div className="game-header-bar">
-        <div className="game-header-left">
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => {
-              soundEngine.playTap();
-              onBack();
-            }}
-          >
-            <ArrowLeft size={16} aria-hidden="true" />
-            หน้าหลัก
-          </button>
-          <div>
-            <h1 className="game-page-title">🎡 วงล้อวัดดวง (Party Wheel)</h1>
-            <p className="game-page-sub">
-              หมุนเสี่ยงทายบทลงโทษ หมุนหาคนโดน หรือพิมพ์ช่องเองได้ตามใจ • {activePunishmentEmoji}{' '}
-              {activePunishmentText}
-            </p>
-          </div>
-        </div>
-      </div>
+    <div style={{ display: 'grid', gap: '0.85rem' }}>
+      <h1 className="game-page-title">🎡 วงล้อวัดดวง</h1>
 
-      {/* Mode Switcher */}
-      <div className="pill-group" style={{ marginBlockEnd: '1.25rem' }}>
+      <div className="pill-scroll">
         <button
           type="button"
           className={`filter-pill ${mode === 'punishment' ? 'is-active' : ''}`}
@@ -245,7 +203,7 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = ({ onBack }) => {
             setMode('punishment');
           }}
         >
-          🍻 วงล้อบทลงโทษ
+          🍻 บทลงโทษ
         </button>
         <button
           type="button"
@@ -258,7 +216,7 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = ({ onBack }) => {
             setMode('players');
           }}
         >
-          👥 วงล้อสุ่มชื่อเพื่อน ({players.length} คน)
+          👥 สุ่มเพื่อน ({players.length})
         </button>
         <button
           type="button"
@@ -271,174 +229,87 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = ({ onBack }) => {
             setMode('custom');
           }}
         >
-          ✏️ วงล้อกำหนดเอง ({customSlices.length} ช่อง)
+          ✏️ กำหนดเอง
         </button>
       </div>
 
-      <div className="ohana-layout">
-        {/* Wheel Column */}
-        <div className="surface-card" style={{ textAlign: 'center', display: 'grid', gap: '1.1rem' }}>
-          <div className="wheel-stage">
-            <div className="wheel-pointer" aria-hidden="true">
-              🔻
-            </div>
-            <canvas
-              ref={canvasRef}
-              className="wheel-canvas"
-              onClick={handleSpin}
-              style={{ cursor: isSpinning ? 'wait' : 'pointer' }}
-              aria-label="วงล้อวัดดวง กดเพื่อหมุน"
-            />
-          </div>
-
-          <button
-            type="button"
-            className="btn btn-primary btn-lg"
-            disabled={isSpinning || activeSlices.length < 2}
-            onClick={handleSpin}
+      <div className="surface-card" style={{ display: 'grid', gap: '0.95rem', textAlign: 'center' }}>
+        {winner ? (
+          <div
+            style={{
+              padding: '0.75rem 1rem',
+              borderRadius: 'var(--radius-md)',
+              background: 'var(--accent-amber-soft)',
+              border: '1px solid var(--accent-amber)',
+              fontFamily: 'var(--font-display)',
+              fontSize: '1.4rem',
+              fontWeight: 800,
+            }}
           >
-            <RotateCw size={20} aria-hidden="true" />
-            {isSpinning ? 'กำลังหมุนลุ้นดวง...' : 'หมุนวงล้อเลย!'}
-          </button>
+            🎉 {winner.label}
+          </div>
+        ) : null}
+
+        <div className="wheel-stage">
+          <div className="wheel-pointer" aria-hidden="true">🔻</div>
+          <canvas
+            ref={canvasRef}
+            className="wheel-canvas"
+            onClick={handleSpin}
+            style={{ cursor: isSpinning ? 'wait' : 'pointer' }}
+            aria-label="วงล้อวัดดวง กดเพื่อหมุน"
+          />
         </div>
 
-        {/* Result & Customizer Column */}
-        <div className="surface-card" style={{ display: 'grid', gap: '1rem' }}>
-          {winner ? (
-            <div
-              style={{
-                padding: '1.25rem',
-                borderRadius: 'var(--radius-lg)',
-                background: 'var(--accent-amber-soft)',
-                border: '2px solid var(--accent-amber)',
-                textAlign: 'center',
-              }}
-            >
-              <div style={{ fontSize: '0.88rem', color: '#ffd166', fontWeight: 700 }}>
-                🎉 ผลลัพธ์ที่ออกคือ...
-              </div>
-              <h2
-                style={{
-                  margin: '0.25rem 0 0',
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 'clamp(1.6rem, 4vw, 2.25rem)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                {winner.label}
-              </h2>
-            </div>
-          ) : (
-            <div
-              style={{
-                padding: '1.25rem',
-                borderRadius: 'var(--radius-lg)',
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--border-subtle)',
-                textAlign: 'center',
-              }}
-            >
-              <div style={{ fontSize: '2rem', marginBlockEnd: '0.3rem' }} aria-hidden="true">
-                🎡
-              </div>
-              <p style={{ margin: 0, color: 'var(--text-secondary)' }}>
-                แตะที่วงล้อหรือกดปุ่ม <strong>"หมุนวงล้อเลย!"</strong> เพื่อเสี่ยงดวง
-              </p>
-            </div>
-          )}
-
-          {mode === 'custom' ? (
-            <div style={{ display: 'grid', gap: '0.75rem' }}>
-              <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.08rem' }}>
-                ✏️ แก้ไขช่องบนวงล้อของคุณ
-              </h3>
-              <form className="field-row" onSubmit={handleAddSlice}>
-                <input
-                  type="text"
-                  className="text-input"
-                  placeholder="เพิ่มช่องใหม่ เช่น กินวาซาบิ / ร้องเพลง..."
-                  value={newSliceLabel}
-                  onChange={(e) => setNewSliceLabel(e.target.value)}
-                  maxLength={28}
-                  aria-label="ชื่อช่องวงล้อใหม่"
-                />
-                <button
-                  type="submit"
-                  className="btn btn-primary btn-sm"
-                  disabled={!newSliceLabel.trim() || customSlices.length >= 14}
-                >
-                  <Plus size={16} aria-hidden="true" />
-                  เพิ่ม
-                </button>
-              </form>
-
-              <div className="scrollable-panel" style={{ display: 'grid', gap: '0.4rem' }}>
-                {customSlices.map((sl) => (
-                  <div
-                    key={sl.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.5rem',
-                      padding: '0.45rem 0.7rem',
-                      borderRadius: 'var(--radius-sm)',
-                      background: 'var(--bg-surface)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-                      <span
-                        style={{
-                          inlineSize: '0.9rem',
-                          blockSize: '0.9rem',
-                          borderRadius: '50%',
-                          background: sl.color,
-                          flexShrink: 0,
-                        }}
-                      />
-                      <span style={{ fontWeight: 600 }}>{sl.label}</span>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      style={{ color: '#ff80ab', paddingInline: '0.4rem' }}
-                      disabled={customSlices.length <= 2 || isSpinning}
-                      aria-label={`ลบช่อง ${sl.label}`}
-                      onClick={() =>
-                        setCustomSlices((prev) => prev.filter((item) => item.id !== sl.id))
-                      }
-                    >
-                      <Trash2 size={15} aria-hidden="true" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div>
-              <h3 style={{ margin: '0 0 0.5rem', fontFamily: 'var(--font-display)', fontSize: '1.05rem' }}>
-                📋 รายการในวงล้อตอนนี้ ({activeSlices.length} ช่อง)
-              </h3>
-              <div className="pill-group">
-                {activeSlices.map((s) => (
-                  <span key={s.id} className="rule-chip">
-                    <span
-                      style={{
-                        inlineSize: '0.65rem',
-                        blockSize: '0.65rem',
-                        borderRadius: '50%',
-                        background: s.color,
-                      }}
-                    />
-                    {s.label}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        <button
+          type="button"
+          className="btn btn-primary btn-lg btn-block"
+          disabled={isSpinning || activeSlices.length < 2}
+          onClick={handleSpin}
+        >
+          <RotateCw size={19} aria-hidden="true" />
+          {isSpinning ? 'กำลังหมุน...' : 'หมุนวงล้อ!'}
+        </button>
       </div>
+
+      {mode === 'custom' ? (
+        <div className="surface-card" style={{ display: 'grid', gap: '0.65rem' }}>
+          <form className="field-row" onSubmit={handleAddSlice}>
+            <input
+              type="text"
+              className="text-input"
+              placeholder="เพิ่มช่องใหม่..."
+              value={newSliceLabel}
+              onChange={(e) => setNewSliceLabel(e.target.value)}
+              maxLength={28}
+              aria-label="ชื่อช่องวงล้อใหม่"
+            />
+            <button
+              type="submit"
+              className="btn btn-primary btn-sm"
+              disabled={!newSliceLabel.trim() || customSlices.length >= 14}
+            >
+              <Plus size={16} aria-hidden="true" />
+            </button>
+          </form>
+          <div className="pill-group">
+            {customSlices.map((sl) => (
+              <span key={sl.id} className="rule-chip">
+                {sl.label}
+                <button
+                  type="button"
+                  disabled={customSlices.length <= 2 || isSpinning}
+                  aria-label={`ลบ ${sl.label}`}
+                  onClick={() => setCustomSlices((prev) => prev.filter((item) => item.id !== sl.id))}
+                  style={{ background: 'transparent', border: 0, color: '#ff80ab', padding: '0 0.1rem' }}
+                >
+                  <Trash2 size={13} aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <PenaltyQuickBar />
     </div>

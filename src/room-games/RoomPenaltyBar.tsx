@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronDown } from 'lucide-react';
 import { useRoom } from '../context/RoomContext';
 
 interface RoomPenaltyBarProps {
@@ -6,21 +7,23 @@ interface RoomPenaltyBarProps {
 }
 
 export const RoomPenaltyBar: React.FC<RoomPenaltyBarProps> = ({
-  promptLabel = 'ใครโดนตานี้? แตะชื่อเพื่อบันทึกสถิติทั้งห้อง (+1)',
+  promptLabel = 'บันทึกคนโดน',
 }) => {
-  const { room, sendAction, activePunishmentEmoji, activePunishmentText } = useRoom();
+  const { room, sendAction, activePunishmentEmoji } = useRoom();
   if (!room) return null;
+  const total = room.members.reduce((sum, m) => sum + m.penalties, 0);
 
   return (
-    <section className="penalty-bar" aria-label="บันทึกคนโดนบทลงโทษของห้อง">
-      <div className="penalty-bar-head">
-        <span className="penalty-bar-title">
+    <details className="penalty-bar">
+      <summary className="penalty-summary">
+        <span>
           {activePunishmentEmoji} {promptLabel}
         </span>
-        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-          บทลงโทษห้อง: {activePunishmentText}
+        <span className="penalty-summary-meta">
+          รวม {total} ครั้ง
+          <ChevronDown size={18} aria-hidden="true" className="penalty-chevron" />
         </span>
-      </div>
+      </summary>
       <div className="penalty-players">
         {room.members.map((m) => (
           <button
@@ -36,6 +39,6 @@ export const RoomPenaltyBar: React.FC<RoomPenaltyBarProps> = ({
           </button>
         ))}
       </div>
-    </section>
+    </details>
   );
 };

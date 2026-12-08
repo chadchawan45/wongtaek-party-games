@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
   Eye,
   EyeOff,
   Pause,
@@ -9,7 +10,6 @@ import {
   Plus,
   RotateCcw,
   ShieldAlert,
-  Timer,
 } from 'lucide-react';
 import { SPYFALL_LOCATIONS, SPYFALL_PACKS } from '../data/spyfallData';
 import { useRoom } from '../context/RoomContext';
@@ -18,14 +18,7 @@ import { NativeDialog } from '../components/NativeDialog';
 import { RoomPenaltyBar } from './RoomPenaltyBar';
 
 export const RoomSpyfallGame: React.FC = () => {
-  const {
-    room,
-    isHost,
-    spyfallSecret,
-    sendAction,
-    activePunishmentEmoji,
-    activePunishmentText,
-  } = useRoom();
+  const { room, isHost, spyfallSecret, sendAction } = useRoom();
 
   const [roleHidden, setRoleHidden] = useState(false);
   const [crossedIds, setCrossedIds] = useState<Record<string, boolean>>({});
@@ -65,66 +58,46 @@ export const RoomSpyfallGame: React.FC = () => {
   const canGuessLocation = Boolean(spyfallSecret?.isSpy || isHost);
 
   return (
-    <div>
-      <div className="game-header-bar">
+    <div style={{ display: 'grid', gap: '0.85rem' }}>
+      <div className="game-header-bar" style={{ marginBlockEnd: 0 }}>
         <div className="game-header-left">
           {isHost ? (
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="nav-pill icon-only"
+              aria-label="กลับล็อบบี้"
               onClick={() => sendAction({ type: 'select_game', game: 'lobby' })}
             >
               <ArrowLeft size={16} aria-hidden="true" />
-              เปลี่ยนเกม
             </button>
           ) : null}
-          <div>
-            <h1 className="game-page-title">🕵️ สปายฟอล (มือถือใครมือถือมัน!)</h1>
-            <p className="game-page-sub">
-              ดูบทบาทลับบนหน้าจอมือถือตัวเองได้เลยไม่ต้องส่งเครื่อง • บทลงโทษ: {activePunishmentEmoji}{' '}
-              {activePunishmentText}
-            </p>
-          </div>
+          <h1 className="game-page-title">🕵️ สปายฟอล</h1>
         </div>
-
         {isHost && spyfall.phase !== 'setup' ? (
           <button
             type="button"
             className="btn btn-secondary btn-sm"
             onClick={() => sendAction({ type: 'spyfall_back_setup' })}
           >
-            <RotateCcw size={15} aria-hidden="true" />
-            ตั้งค่ารอบใหม่
+            <RotateCcw size={15} aria-hidden="true" /> รอบใหม่
           </button>
         ) : null}
       </div>
 
-      {/* SETUP PHASE */}
+      {/* SETUP */}
       {spyfall.phase === 'setup' ? (
-        <div
-          className="surface-card"
-          style={{ display: 'grid', gap: '1.15rem', maxInlineSize: '740px', marginInline: 'auto' }}
-        >
-          <div>
-            <h2 style={{ margin: '0 0 0.3rem', fontFamily: 'var(--font-display)' }}>
-              ตั้งค่ารอบสปายฟอล ({room.members.length} คนในห้อง)
-            </h2>
-            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
-              พอกดเริ่ม ระบบจะส่ง <strong>สถานที่ลับ &amp; บทบาท</strong> ไปที่มือถือของแต่ละคนแบบส่วนตัวทันที
-              ส่วนสายลับจะเห็นแค่การ์ด <strong>SPY</strong> บนเครื่องตัวเอง!
-            </p>
-          </div>
-
+        <div className="surface-card" style={{ display: 'grid', gap: '1rem' }}>
           {room.members.length < 3 ? (
-            <div className="rule-chip rule-chip-danger" style={{ padding: '0.75rem 1rem' }}>
-              ⚠️ สปายฟอลต้องมีเพื่อนในห้องอย่างน้อย 3 คนขึ้นไป (ตอนนี้มี {room.members.length} คน) —
-              ให้เพื่อนใส่เลขห้อง #{room.code} เข้ามาเลย!
+            <div className="rule-chip rule-chip-danger" style={{ whiteSpace: 'normal' }}>
+              ⚠️ ต้องมีเพื่อนในห้องอย่างน้อย 3 คน (ตอนนี้ {room.members.length} คน)
             </div>
           ) : null}
 
           <div>
-            <div style={{ fontWeight: 700, marginBlockEnd: '0.45rem' }}>1. ชุดสถานที่</div>
-            <div className="pill-group">
+            <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginBlockEnd: '0.4rem' }}>
+              ชุดสถานที่
+            </div>
+            <div className="pill-scroll">
               {SPYFALL_PACKS.map((pack) => (
                 <button
                   key={pack.id}
@@ -140,54 +113,48 @@ export const RoomSpyfallGame: React.FC = () => {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-            <div>
-              <div style={{ fontWeight: 700, marginBlockEnd: '0.45rem' }}>2. จำนวนสายลับ</div>
-              <div className="pill-group">
+          <div>
+            <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginBlockEnd: '0.4rem' }}>
+              สายลับ &amp; เวลา
+            </div>
+            <div className="pill-scroll">
+              <button
+                type="button"
+                disabled={!isHost}
+                className={`filter-pill ${spyfall.spyCount === 1 ? 'is-active' : ''}`}
+                aria-pressed={spyfall.spyCount === 1}
+                onClick={() => sendAction({ type: 'spyfall_config', spyCount: 1 })}
+              >
+                🕵️ 1 คน
+              </button>
+              <button
+                type="button"
+                disabled={!isHost || room.members.length < 6}
+                className={`filter-pill ${spyfall.spyCount === 2 ? 'is-active' : ''}`}
+                aria-pressed={spyfall.spyCount === 2}
+                onClick={() => sendAction({ type: 'spyfall_config', spyCount: 2 })}
+              >
+                🕵️ 2 คน (6+)
+              </button>
+              {[5, 7, 10].map((min) => (
                 <button
+                  key={min}
                   type="button"
                   disabled={!isHost}
-                  className={`filter-pill ${spyfall.spyCount === 1 ? 'is-active' : ''}`}
-                  aria-pressed={spyfall.spyCount === 1}
-                  onClick={() => sendAction({ type: 'spyfall_config', spyCount: 1 })}
+                  className={`filter-pill ${spyfall.durationMinutes === min ? 'is-active' : ''}`}
+                  aria-pressed={spyfall.durationMinutes === min}
+                  onClick={() => sendAction({ type: 'spyfall_config', durationMinutes: min })}
                 >
-                  🕵️ 1 คน
+                  ⏱️ {min} นาที
                 </button>
-                <button
-                  type="button"
-                  disabled={!isHost || room.members.length < 6}
-                  className={`filter-pill ${spyfall.spyCount === 2 ? 'is-active' : ''}`}
-                  aria-pressed={spyfall.spyCount === 2}
-                  onClick={() => sendAction({ type: 'spyfall_config', spyCount: 2 })}
-                >
-                  🕵️🕵️ 2 คน (6+ คน)
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontWeight: 700, marginBlockEnd: '0.45rem' }}>3. เวลาสอบสวน</div>
-              <div className="pill-group">
-                {[5, 7, 8, 10].map((min) => (
-                  <button
-                    key={min}
-                    type="button"
-                    disabled={!isHost}
-                    className={`filter-pill ${spyfall.durationMinutes === min ? 'is-active' : ''}`}
-                    aria-pressed={spyfall.durationMinutes === min}
-                    onClick={() => sendAction({ type: 'spyfall_config', durationMinutes: min })}
-                  >
-                    ⏱️ {min} นาที
-                  </button>
-                ))}
-              </div>
+              ))}
             </div>
           </div>
 
           {isHost ? (
             <button
               type="button"
-              className="btn btn-cyan btn-lg"
+              className="btn btn-cyan btn-lg btn-block"
               disabled={room.members.length < 3}
               onClick={() => {
                 setCrossedIds({});
@@ -195,20 +162,19 @@ export const RoomSpyfallGame: React.FC = () => {
                 sendAction({ type: 'spyfall_start' });
               }}
             >
-              🕵️ ส่งบทบาทลับเข้ามือถือทุกคนเลย!
+              แจกการ์ดลับเข้ามือถือทุกคน
             </button>
           ) : (
-            <div className="rule-chip rule-chip-amber" style={{ justifyContent: 'center', padding: '0.75rem' }}>
-              ⏳ รอหัวห้องกดเริ่มแจกบทบาทลับเข้ามือถือทุกคน...
+            <div className="rule-chip rule-chip-amber" style={{ justifyContent: 'center', padding: '0.7rem' }}>
+              ⏳ รอหัวห้องกดแจกการ์ดลับ...
             </div>
           )}
         </div>
       ) : null}
 
-      {/* PLAY PHASE: PRIVATE ROLE CARD + SYNCED TIMER + PERSONAL CHECKLIST */}
+      {/* PLAY */}
       {spyfall.phase === 'play' ? (
-        <div style={{ display: 'grid', gap: '1.15rem' }}>
-          {/* Private Role Card on THIS Phone Only */}
+        <div style={{ display: 'grid', gap: '0.85rem' }}>
           <div
             className={`privacy-card ${
               !roleHidden && spyfallSecret
@@ -217,10 +183,9 @@ export const RoomSpyfallGame: React.FC = () => {
                   : 'is-civilian'
                 : ''
             }`}
-            style={{ maxInlineSize: '680px', inlineSize: '100%' }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBlockEnd: '0.75rem', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <span className="rule-chip">🔒 การ์ดลับเฉพาะมือถือคุณ</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBlockEnd: '0.65rem' }}>
+              <span className="rule-chip">🔒 การ์ดลับของคุณ</span>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -229,294 +194,196 @@ export const RoomSpyfallGame: React.FC = () => {
                   setRoleHidden((h) => !h);
                 }}
               >
-                {roleHidden ? (
-                  <>
-                    <Eye size={15} aria-hidden="true" /> เปิดดูบทบาท
-                  </>
-                ) : (
-                  <>
-                    <EyeOff size={15} aria-hidden="true" /> ซ่อนกันเพื่อนแอบมอง
-                  </>
-                )}
+                {roleHidden ? <Eye size={15} /> : <EyeOff size={15} />}
+                {roleHidden ? 'เปิดดู' : 'ซ่อน'}
               </button>
             </div>
 
             {roleHidden ? (
-              <div style={{ paddingBlock: '1.25rem' }}>
-                <div style={{ fontSize: '2.5rem' }} aria-hidden="true">
-                  🙈
-                </div>
-                <p style={{ margin: '0.35rem 0 0', color: 'var(--text-secondary)' }}>
-                  ซ่อนบทบาทลับไว้แล้ว แตะ "เปิดดูบทบาท" เมื่อต้องการแอบดูอีกครั้ง
-                </p>
+              <div style={{ paddingBlock: '1rem', color: 'var(--text-secondary)' }}>
+                🙈 ซ่อนอยู่ (แตะ "เปิดดู" เมื่อต้องการ)
               </div>
             ) : !spyfallSecret ? (
-              <p style={{ color: 'var(--text-secondary)' }}>
-                คุณเข้ามาหลังเริ่มรอบนี้แล้ว รอรอบถัดไปนะ!
-              </p>
+              <p style={{ color: 'var(--text-secondary)', margin: 0 }}>คุณเข้ามาหลังเริ่มรอบแล้ว รอรอบหน้า</p>
             ) : spyfallSecret.isSpy ? (
-              <>
-                <div
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.45rem',
-                    padding: '0.35rem 0.9rem',
-                    borderRadius: '999px',
-                    background: 'rgba(255, 59, 127, 0.28)',
-                    color: '#ffd1e3',
-                    fontWeight: 700,
-                    marginBlockEnd: '0.5rem',
-                  }}
-                >
-                  <ShieldAlert size={17} aria-hidden="true" />
-                  คุณคือสายลับ (SPY)!
-                </div>
-                <h2 style={{ margin: '0 0 0.35rem', fontFamily: 'var(--font-display)', color: '#ff7ab0' }}>
-                  🤫 เนียนให้สุด แล้วจับไต๋สถานที่ให้ได้!
-                </h2>
-                <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
-                  แตะขีดฆ่าสถานที่ด้านล่างเพื่อตัดตัวเลือก เมื่อมั่นใจกด "สายลับขอทายสถานที่!" ได้เลย
+              <div>
+                <span className="rule-chip rule-chip-danger" style={{ marginBlockEnd: '0.45rem' }}>
+                  <ShieldAlert size={16} aria-hidden="true" /> คุณคือสายลับ (SPY)!
+                </span>
+                <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                  เนียนถามตอบ แล้วเดาสถานที่ลับให้ได้!
                 </p>
-              </>
+              </div>
             ) : (
-              <>
-                <div style={{ fontSize: '3rem', lineHeight: 1.1 }} aria-hidden="true">
-                  {spyfallSecret.location?.emoji}
-                </div>
-                <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                  สถานที่ลับรอบนี้
-                </div>
-                <h2
-                  style={{
-                    margin: '0.1rem 0 0.65rem',
-                    fontFamily: 'var(--font-display)',
-                    fontSize: '1.85rem',
-                    color: '#67e8f9',
-                  }}
-                >
+              <div>
+                <div style={{ fontSize: '2.7rem', lineHeight: 1.1 }}>{spyfallSecret.location?.emoji}</div>
+                <h2 style={{ margin: '0.15rem 0 0.5rem', fontFamily: 'var(--font-display)', fontSize: '1.7rem', color: '#67e8f9' }}>
                   {spyfallSecret.location?.name}
                 </h2>
-                <span className="rule-chip rule-chip-amber" style={{ fontSize: '1rem', padding: '0.45rem 1rem' }}>
-                  🎭 บทบาทของคุณ: <strong>{spyfallSecret.roleTitle}</strong>
-                </span>
-              </>
+                <span className="rule-chip rule-chip-amber">🎭 {spyfallSecret.roleTitle}</span>
+              </div>
             )}
           </div>
 
-          {/* Synced Countdown & Actions */}
-          <div className="surface-card" style={{ textAlign: 'center' }}>
-            <div style={{ color: 'var(--accent-amber)', fontWeight: 700, fontSize: '0.92rem' }}>
-              <Timer size={16} style={{ display: 'inline', verticalAlign: '-2px' }} aria-hidden="true" />{' '}
-              คนเริ่มถามคนแรก: {spyfall.firstQuestionerName}
+          <div className="surface-card" style={{ textAlign: 'center', display: 'grid', gap: '0.7rem' }}>
+            <div style={{ fontSize: '0.88rem', color: 'var(--accent-amber)', fontWeight: 600 }}>
+              เริ่มถามคนแรก: {spyfall.firstQuestionerName}
             </div>
             <div
               style={{
                 fontFamily: 'var(--font-display)',
-                fontSize: 'clamp(2.6rem, 8vw, 4rem)',
+                fontSize: 'clamp(2.6rem, 2rem + 5vw, 3.8rem)',
                 fontWeight: 800,
+                lineHeight: 1,
                 color: secondsLeft <= 30 ? '#ff6b9d' : 'var(--text-primary)',
-                marginBlock: '0.25rem 0.85rem',
               }}
             >
               {formatClock(secondsLeft)}
-            </div>
-
-            <div className="pill-group" style={{ justifyContent: 'center' }}>
-              {isHost ? (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => sendAction({ type: 'spyfall_toggle_pause' })}
-                  >
-                    {spyfall.pausedRemainingSec !== null ? (
-                      <>
-                        <Play size={15} aria-hidden="true" /> เดินเวลาต่อ
-                      </>
-                    ) : (
-                      <>
-                        <Pause size={15} aria-hidden="true" /> หยุดชั่วคราว
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => sendAction({ type: 'spyfall_add_minute' })}
-                  >
-                    <Plus size={15} aria-hidden="true" /> +1 นาที
-                  </button>
-                </>
-              ) : null}
-
-              {canGuessLocation ? (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => setGuessModalOpen(true)}
-                >
-                  🎯 สายลับขอทายสถานที่!
-                </button>
-              ) : null}
-
-              {isHost ? (
-                <button
-                  type="button"
-                  className="btn btn-rose btn-sm"
-                  onClick={() => sendAction({ type: 'spyfall_reveal' })}
-                >
-                  <CheckCircle2 size={15} aria-hidden="true" /> โหวตจบแล้ว! เฉลยทุกคน
-                </button>
-              ) : null}
-            </div>
-          </div>
-
-          {/* Personal Cross-Out Location Checklist */}
-          <div className="surface-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBlockEnd: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.1rem' }}>
-                🗺️ ตารางสถานที่ส่วนตัว (แตะขีดฆ่าเฉพาะเครื่องคุณ)
-              </h3>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setCrossedIds({})}
-              >
-                ล้างรอยขีดฆ่า
-              </button>
-            </div>
-            <div className="location-board">
-              {availableLocations.map((loc) => {
-                const crossed = Boolean(crossedIds[loc.id]);
-                return (
-                  <button
-                    key={loc.id}
-                    type="button"
-                    className={`location-chip ${crossed ? 'is-crossed' : ''}`}
-                    aria-pressed={crossed}
-                    onClick={() => {
-                      soundEngine.playTap();
-                      setCrossedIds((p) => ({ ...p, [loc.id]: !p[loc.id] }));
-                    }}
-                  >
-                    <span aria-hidden="true">{loc.emoji}</span>
-                    <span>{loc.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* REVEAL PHASE */}
-      {spyfall.phase === 'reveal' && spyfall.reveal ? (
-        <div style={{ display: 'grid', gap: '1.15rem' }}>
-          <div className="privacy-card is-spy" style={{ maxInlineSize: '680px', inlineSize: '100%' }}>
-            <span className="rule-chip rule-chip-danger" style={{ marginBlockEnd: '0.65rem' }}>
-              🎉 เฉลยสายลับพร้อมกันทุกเครื่อง!
-            </span>
-            <h2 style={{ margin: '0 0 0.4rem', fontFamily: 'var(--font-display)', fontSize: 'clamp(1.5rem, 4vw, 2.15rem)' }}>
-              สายลับคือ:{' '}
-              {spyfall.reveal.assignments
-                .filter((a) => a.isSpy)
-                .map((s) => `${s.avatar} ${s.name}`)
-                .join(' & ')}
-            </h2>
-
-            <div
-              className="rule-chip rule-chip-cyan"
-              style={{ fontSize: '1.15rem', padding: '0.55rem 1.15rem', marginBlock: '0.65rem 1rem' }}
-            >
-              {spyfall.reveal.location.emoji} สถานที่ลับ: {spyfall.reveal.location.name}
-            </div>
-
-            {spyfall.reveal.spyGuessedCorrectly !== null ? (
-              <div
-                className={`rule-chip ${
-                  spyfall.reveal.spyGuessedCorrectly ? 'rule-chip-amber' : 'rule-chip-danger'
-                }`}
-                style={{ marginBlockEnd: '1rem', padding: '0.55rem 1rem' }}
-              >
-                {spyfall.reveal.spyGuessedCorrectly
-                  ? '🔥 สายลับเดาสถานที่ถูกเป๊ะ! ชาวบ้านทั้งวงรับบทลงโทษ!'
-                  : '💥 สายลับทายผิด! สายลับรับบทลงโทษไปเต็มๆ!'}
-              </div>
-            ) : null}
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))',
-                gap: '0.5rem',
-                textAlign: 'start',
-                marginBlockEnd: '1.15rem',
-              }}
-            >
-              {spyfall.reveal.assignments.map((a) => (
-                <div
-                  key={a.memberId}
-                  style={{
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: 'var(--radius-sm)',
-                    background: a.isSpy ? 'rgba(255, 59, 127, 0.22)' : 'rgba(255,255,255,0.05)',
-                    border: a.isSpy
-                      ? '1px solid rgba(255, 59, 127, 0.6)'
-                      : '1px solid var(--border-subtle)',
-                  }}
-                >
-                  <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>
-                    {a.avatar} {a.name}
-                  </div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                    {a.roleTitle}
-                  </div>
-                </div>
-              ))}
             </div>
 
             {isHost ? (
               <div className="pill-group" style={{ justifyContent: 'center' }}>
                 <button
                   type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    setCrossedIds({});
-                    setRoleHidden(false);
-                    sendAction({ type: 'spyfall_start' });
-                  }}
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => sendAction({ type: 'spyfall_toggle_pause' })}
                 >
-                  🔄 แจกบทบาทเล่นรอบใหม่เลย!
+                  {spyfall.pausedRemainingSec !== null ? <Play size={14} /> : <Pause size={14} />}
+                  {spyfall.pausedRemainingSec !== null ? 'ต่อ' : 'หยุด'}
                 </button>
                 <button
                   type="button"
-                  className="btn btn-secondary"
-                  onClick={() => sendAction({ type: 'spyfall_back_setup' })}
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => sendAction({ type: 'spyfall_add_minute' })}
                 >
-                  ⚙️ เปลี่ยนแพ็ก/เวลา
+                  <Plus size={14} /> 1 นาที
                 </button>
               </div>
-            ) : (
-              <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-                รอหัวห้องเริ่มรอบถัดไป...
-              </p>
-            )}
+            ) : null}
+
+            <div className="action-stack two-col">
+              {canGuessLocation ? (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setGuessModalOpen(true)}
+                >
+                  🎯 สายลับทายสถานที่
+                </button>
+              ) : null}
+              {isHost ? (
+                <button
+                  type="button"
+                  className="btn btn-rose"
+                  onClick={() => sendAction({ type: 'spyfall_reveal' })}
+                >
+                  <CheckCircle2 size={17} aria-hidden="true" /> เฉลยทุกคน
+                </button>
+              ) : null}
+            </div>
           </div>
 
-          <RoomPenaltyBar promptLabel="ใครแพ้รอบนี้? แตะชื่อเพื่อบันทึกสถิติ (+1)" />
+          <details className="penalty-bar" style={{ marginBlockStart: 0 }}>
+            <summary className="penalty-summary">
+              <span>🗺️ ตารางสถานที่ส่วนตัว ({availableLocations.length})</span>
+              <span className="penalty-summary-meta">
+                แตะขีดฆ่า
+                <ChevronDown size={18} aria-hidden="true" className="penalty-chevron" />
+              </span>
+            </summary>
+            <div style={{ padding: '0 0.9rem 0.9rem', display: 'grid', gap: '0.55rem' }}>
+              <div className="location-board">
+                {availableLocations.map((loc) => {
+                  const crossed = Boolean(crossedIds[loc.id]);
+                  return (
+                    <button
+                      key={loc.id}
+                      type="button"
+                      className={`location-chip ${crossed ? 'is-crossed' : ''}`}
+                      aria-pressed={crossed}
+                      onClick={() => {
+                        soundEngine.playTap();
+                        setCrossedIds((p) => ({ ...p, [loc.id]: !p[loc.id] }));
+                      }}
+                    >
+                      <span aria-hidden="true">{loc.emoji}</span>
+                      <span>{loc.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCrossedIds({})}>
+                ล้างรอยขีดฆ่า
+              </button>
+            </div>
+          </details>
         </div>
       ) : null}
 
-      {/* Spy Location Guess Dialog */}
+      {/* REVEAL */}
+      {spyfall.phase === 'reveal' && spyfall.reveal ? (
+        <div style={{ display: 'grid', gap: '0.85rem' }}>
+          <div className="privacy-card is-spy" style={{ display: 'grid', gap: '0.8rem' }}>
+            <div>
+              <div style={{ fontSize: '0.84rem', color: '#ff8cb7', fontWeight: 700 }}>สายลับคือ</div>
+              <h2 style={{ margin: '0.15rem 0 0', fontFamily: 'var(--font-display)', fontSize: '1.75rem' }}>
+                {spyfall.reveal.assignments
+                  .filter((a) => a.isSpy)
+                  .map((s) => `${s.avatar} ${s.name}`)
+                  .join(' & ')}
+              </h2>
+            </div>
+
+            <span className="rule-chip rule-chip-cyan" style={{ justifySelf: 'center', fontSize: '1rem', padding: '0.45rem 1rem' }}>
+              {spyfall.reveal.location.emoji} {spyfall.reveal.location.name}
+            </span>
+
+            {spyfall.reveal.spyGuessedCorrectly !== null ? (
+              <span
+                className={`rule-chip ${
+                  spyfall.reveal.spyGuessedCorrectly ? 'rule-chip-amber' : 'rule-chip-danger'
+                }`}
+                style={{ justifySelf: 'center' }}
+              >
+                {spyfall.reveal.spyGuessedCorrectly ? '🔥 สายลับทายถูก!' : '💥 สายลับทายผิด!'}
+              </span>
+            ) : null}
+
+            <div className="pill-group" style={{ justifyContent: 'center' }}>
+              {spyfall.reveal.assignments.map((a) => (
+                <span key={a.memberId} className={`rule-chip ${a.isSpy ? 'rule-chip-danger' : ''}`}>
+                  {a.avatar} {a.name}: {a.roleTitle}
+                </span>
+              ))}
+            </div>
+
+            {isHost ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-lg btn-block"
+                onClick={() => {
+                  setCrossedIds({});
+                  setRoleHidden(false);
+                  sendAction({ type: 'spyfall_start' });
+                }}
+              >
+                🔄 แจกรอบใหม่
+              </button>
+            ) : (
+              <span style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>
+                รอหัวห้องเริ่มรอบถัดไป...
+              </span>
+            )}
+          </div>
+          <RoomPenaltyBar />
+        </div>
+      ) : null}
+
       <NativeDialog
         open={guessModalOpen}
         onClose={() => setGuessModalOpen(false)}
-        title="🎯 สายลับขอทายสถานที่ลับ!"
+        title="🎯 สายลับทายสถานที่"
       >
-        <p style={{ marginTop: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-          จิ้มเลือกสถานที่ที่คิดว่าเป็นสถานที่ลับรอบนี้ — ทายถูกชนะทันที ทายผิดโดนลงโทษ!
-        </p>
         <div className="location-board">
           {availableLocations.map((loc) => (
             <button

@@ -7,7 +7,7 @@ import { soundEngine } from '../utils/sound';
 import { RoomPenaltyBar } from './RoomPenaltyBar';
 
 export const RoomPartyWheelGame: React.FC = () => {
-  const { room, isHost, sendAction, activePunishmentEmoji, activePunishmentText } = useRoom();
+  const { room, isHost, sendAction } = useRoom();
 
   const [newSliceLabel, setNewSliceLabel] = useState('');
   const [displayRotation, setDisplayRotation] = useState(0);
@@ -37,7 +37,6 @@ export const RoomPartyWheelGame: React.FC = () => {
 
   const members = roomMembers ?? [];
 
-  // Animate synchronized spin whenever spinSeq increments from the server
   useEffect(() => {
     if (wheelSpinSeq === undefined || wheelTargetRotation === undefined) return;
     if (wheelSpinSeq === lastSpinSeqRef.current) {
@@ -81,7 +80,6 @@ export const RoomPartyWheelGame: React.FC = () => {
     };
   }, [wheelSpinSeq, wheelTargetRotation, activeSlices.length]);
 
-  // Paint canvas
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || activeSlices.length === 0) return;
@@ -155,30 +153,24 @@ export const RoomPartyWheelGame: React.FC = () => {
   };
 
   return (
-    <div>
-      <div className="game-header-bar">
+    <div style={{ display: 'grid', gap: '0.85rem' }}>
+      <div className="game-header-bar" style={{ marginBlockEnd: 0 }}>
         <div className="game-header-left">
           {isHost ? (
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="nav-pill icon-only"
+              aria-label="กลับล็อบบี้"
               onClick={() => sendAction({ type: 'select_game', game: 'lobby' })}
             >
               <ArrowLeft size={16} aria-hidden="true" />
-              เปลี่ยนเกม
             </button>
           ) : null}
-          <div>
-            <h1 className="game-page-title">🎡 วงล้อวัดดวง (หมุนพร้อมกันทุกจอ!)</h1>
-            <p className="game-page-sub">
-              ใครกดหมุนก็ได้ วงล้อจะหมุนและหยุดช่องเดียวกันทุกเครื่อง • {activePunishmentEmoji}{' '}
-              {activePunishmentText}
-            </p>
-          </div>
+          <h1 className="game-page-title">🎡 วงล้อวัดดวง</h1>
         </div>
       </div>
 
-      <div className="pill-group" style={{ marginBlockEnd: '1.15rem' }}>
+      <div className="pill-scroll">
         <button
           type="button"
           disabled={!isHost || wheel.spinning}
@@ -186,7 +178,7 @@ export const RoomPartyWheelGame: React.FC = () => {
           aria-pressed={wheel.mode === 'punishment'}
           onClick={() => sendAction({ type: 'wheel_set_mode', mode: 'punishment' })}
         >
-          🍻 วงล้อบทลงโทษ
+          🍻 บทลงโทษ
         </button>
         <button
           type="button"
@@ -195,7 +187,7 @@ export const RoomPartyWheelGame: React.FC = () => {
           aria-pressed={wheel.mode === 'players'}
           onClick={() => sendAction({ type: 'wheel_set_mode', mode: 'players' })}
         >
-          👥 วงล้อสุ่มชื่อเพื่อน ({members.length} คน)
+          👥 สุ่มเพื่อน ({members.length})
         </button>
         <button
           type="button"
@@ -204,139 +196,91 @@ export const RoomPartyWheelGame: React.FC = () => {
           aria-pressed={wheel.mode === 'custom'}
           onClick={() => sendAction({ type: 'wheel_set_mode', mode: 'custom' })}
         >
-          ✏️ วงล้อกำหนดเอง ({wheel.customSlices.length} ช่อง)
+          ✏️ กำหนดเอง
         </button>
       </div>
 
-      <div className="ohana-layout">
-        <div className="surface-card" style={{ textAlign: 'center', display: 'grid', gap: '1rem' }}>
-          <div className="wheel-stage">
-            <div className="wheel-pointer" aria-hidden="true">
-              🔻
-            </div>
-            <canvas
-              ref={canvasRef}
-              className="wheel-canvas"
-              onClick={() => {
-                if (!wheel.spinning && activeSlices.length >= 2) {
-                  sendAction({ type: 'wheel_spin' });
-                }
-              }}
-              style={{ cursor: wheel.spinning ? 'wait' : 'pointer' }}
-              aria-label="วงล้อวัดดวงของห้อง"
-            />
-          </div>
-
-          <button
-            type="button"
-            className="btn btn-primary btn-lg"
-            disabled={wheel.spinning || activeSlices.length < 2}
-            onClick={() => sendAction({ type: 'wheel_spin' })}
+      <div className="surface-card" style={{ textAlign: 'center', display: 'grid', gap: '0.95rem' }}>
+        {wheel.winnerLabel ? (
+          <div
+            style={{
+              padding: '0.75rem 1rem',
+              borderRadius: 'var(--radius-md)',
+              background: 'var(--accent-amber-soft)',
+              border: '1px solid var(--accent-amber)',
+              fontFamily: 'var(--font-display)',
+              fontSize: '1.4rem',
+              fontWeight: 800,
+            }}
           >
-            <RotateCw size={20} aria-hidden="true" />
-            {wheel.spinning ? 'กำลังหมุนลุ้นพร้อมกันทั้งห้อง...' : 'หมุนวงล้อเลย!'}
-          </button>
+            🎉 {wheel.winnerLabel}
+          </div>
+        ) : null}
+
+        <div className="wheel-stage">
+          <div className="wheel-pointer" aria-hidden="true">🔻</div>
+          <canvas
+            ref={canvasRef}
+            className="wheel-canvas"
+            onClick={() => {
+              if (!wheel.spinning && activeSlices.length >= 2) {
+                sendAction({ type: 'wheel_spin' });
+              }
+            }}
+            style={{ cursor: wheel.spinning ? 'wait' : 'pointer' }}
+            aria-label="วงล้อวัดดวงของห้อง"
+          />
         </div>
 
-        <div className="surface-card" style={{ display: 'grid', gap: '1rem' }}>
-          {wheel.winnerLabel ? (
-            <div
-              style={{
-                padding: '1.2rem',
-                borderRadius: 'var(--radius-lg)',
-                background: 'var(--accent-amber-soft)',
-                border: '2px solid var(--accent-amber)',
-                textAlign: 'center',
-              }}
-            >
-              <div style={{ fontSize: '0.88rem', color: '#ffd166', fontWeight: 700 }}>
-                🎉 ผลลัพธ์รอบนี้คือ...
-              </div>
-              <h2
-                style={{
-                  margin: '0.25rem 0 0',
-                  fontFamily: 'var(--font-display)',
-                  fontSize: 'clamp(1.6rem, 4vw, 2.2rem)',
-                }}
-              >
-                {wheel.winnerLabel}
-              </h2>
-            </div>
-          ) : (
-            <div
-              style={{
-                padding: '1.1rem',
-                borderRadius: 'var(--radius-lg)',
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--border-subtle)',
-                textAlign: 'center',
-                color: 'var(--text-secondary)',
-              }}
-            >
-              🎡 กดหมุนได้เลย ทุกคนในห้องจะเห็นวงล้อหมุนพร้อมกัน!
-            </div>
-          )}
-
-          {wheel.mode === 'custom' ? (
-            <div style={{ display: 'grid', gap: '0.7rem' }}>
-              <form className="field-row" onSubmit={handleAddSlice}>
-                <input
-                  type="text"
-                  className="text-input"
-                  placeholder="เพิ่มช่องวงล้อของห้อง..."
-                  value={newSliceLabel}
-                  onChange={(e) => setNewSliceLabel(e.target.value)}
-                  maxLength={28}
-                  aria-label="เพิ่มช่องวงล้อใหม่"
-                />
-                <button
-                  type="submit"
-                  className="btn btn-primary btn-sm"
-                  disabled={!newSliceLabel.trim() || wheel.customSlices.length >= 14 || wheel.spinning}
-                >
-                  <Plus size={15} aria-hidden="true" /> เพิ่ม
-                </button>
-              </form>
-              <div className="scrollable-panel" style={{ display: 'grid', gap: '0.4rem' }}>
-                {wheel.customSlices.map((sl) => (
-                  <div
-                    key={sl.id}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '0.45rem 0.7rem',
-                      borderRadius: 'var(--radius-sm)',
-                      background: 'var(--bg-surface)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    <span style={{ fontWeight: 600 }}>{sl.label}</span>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      style={{ color: '#ff80ab', paddingInline: '0.4rem' }}
-                      disabled={wheel.customSlices.length <= 2 || wheel.spinning}
-                      aria-label={`ลบ ${sl.label}`}
-                      onClick={() => sendAction({ type: 'wheel_remove_slice', sliceId: sl.id })}
-                    >
-                      <Trash2 size={15} aria-hidden="true" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="pill-group">
-              {activeSlices.map((s) => (
-                <span key={s.id} className="rule-chip">
-                  {s.label}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
+        <button
+          type="button"
+          className="btn btn-primary btn-lg btn-block"
+          disabled={wheel.spinning || activeSlices.length < 2}
+          onClick={() => sendAction({ type: 'wheel_spin' })}
+        >
+          <RotateCw size={19} aria-hidden="true" />
+          {wheel.spinning ? 'กำลังหมุน...' : 'หมุนวงล้อ!'}
+        </button>
       </div>
+
+      {wheel.mode === 'custom' ? (
+        <div className="surface-card" style={{ display: 'grid', gap: '0.65rem' }}>
+          <form className="field-row" onSubmit={handleAddSlice}>
+            <input
+              type="text"
+              className="text-input"
+              placeholder="เพิ่มช่องวงล้อ..."
+              value={newSliceLabel}
+              onChange={(e) => setNewSliceLabel(e.target.value)}
+              maxLength={28}
+              aria-label="เพิ่มช่องวงล้อใหม่"
+            />
+            <button
+              type="submit"
+              className="btn btn-primary btn-sm"
+              disabled={!newSliceLabel.trim() || wheel.customSlices.length >= 14 || wheel.spinning}
+            >
+              <Plus size={16} aria-hidden="true" />
+            </button>
+          </form>
+          <div className="pill-group">
+            {wheel.customSlices.map((sl) => (
+              <span key={sl.id} className="rule-chip">
+                {sl.label}
+                <button
+                  type="button"
+                  disabled={wheel.customSlices.length <= 2 || wheel.spinning}
+                  aria-label={`ลบ ${sl.label}`}
+                  onClick={() => sendAction({ type: 'wheel_remove_slice', sliceId: sl.id })}
+                  style={{ background: 'transparent', border: 0, color: '#ff80ab', padding: '0 0.1rem' }}
+                >
+                  <Trash2 size={13} aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <RoomPenaltyBar />
     </div>

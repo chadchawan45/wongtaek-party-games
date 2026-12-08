@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ChevronRight, Shuffle, Timer } from 'lucide-react';
+import { ChevronRight, Shuffle, Timer } from 'lucide-react';
 import { LIKELY_CATEGORIES, MOST_LIKELY_PROMPTS } from '../data/mostLikelyData';
 import type { LikelyCategory, MostLikelyPrompt } from '../types/party';
 import { shuffleArray } from '../utils/shuffle';
@@ -11,8 +11,8 @@ interface MostLikelyGameProps {
   onBack: () => void;
 }
 
-export const MostLikelyGame: React.FC<MostLikelyGameProps> = ({ onBack }) => {
-  const { activePunishmentEmoji, activePunishmentText, noPointingRule } = useParty();
+export const MostLikelyGame: React.FC<MostLikelyGameProps> = () => {
+  const { noPointingRule } = useParty();
 
   const [category, setCategory] = useState<LikelyCategory>('all');
   const [deck, setDeck] = useState<MostLikelyPrompt[]>(() => shuffleArray(MOST_LIKELY_PROMPTS));
@@ -64,57 +64,23 @@ export const MostLikelyGame: React.FC<MostLikelyGameProps> = ({ onBack }) => {
     }
   };
 
-  const startCountdown = () => {
-    setVoteDone(false);
-    setCountdown(3);
-  };
-
   const activePrompt = deck[index];
-  const catMeta = LIKELY_CATEGORIES.find((c) => c.id === activePrompt?.category);
 
   return (
-    <div>
-      <div className="game-header-bar">
-        <div className="game-header-left">
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => {
-              soundEngine.playTap();
-              onBack();
-            }}
-          >
-            <ArrowLeft size={16} aria-hidden="true" />
-            หน้าหลัก
-          </button>
-          <div>
-            <h1 className="game-page-title">👉 ใครมีแนวโน้มสุด (Most Likely To)</h1>
-            <p className="game-page-sub">
-              นับ 3-2-1 แล้วโหวตพร้อมกัน! ใครโดนโหวตเยอะสุดรับ {activePunishmentEmoji}{' '}
-              {activePunishmentText}
-            </p>
-          </div>
-        </div>
-
+    <div style={{ display: 'grid', gap: '0.85rem' }}>
+      <div className="game-header-bar" style={{ marginBlockEnd: 0 }}>
+        <h1 className="game-page-title">👉 ใครมีแนวโน้มสุด</h1>
         <button
           type="button"
-          className="btn btn-secondary btn-sm"
+          className="nav-pill icon-only"
+          aria-label="สับโจทย์ใหม่"
           onClick={() => handleCategoryChange(category)}
         >
           <Shuffle size={16} aria-hidden="true" />
-          สับโจทย์ใหม่
         </button>
       </div>
 
-      {noPointingRule ? (
-        <div className="active-rules-strip">
-          <span className="rule-chip rule-chip-danger">
-            🚫 กฎห้ามชี้นิ้วเปิดอยู่! ให้ใช้ "พยักหน้า / ชี้ด้วยศอก / ตะโกนชื่อพร้อมกัน" แทนนะ ไม่งั้นโดน!
-          </span>
-        </div>
-      ) : null}
-
-      <div className="pill-group" style={{ marginBlockEnd: '1.25rem' }}>
+      <div className="pill-scroll">
         {LIKELY_CATEGORIES.map((cat) => (
           <button
             key={cat.id}
@@ -123,21 +89,15 @@ export const MostLikelyGame: React.FC<MostLikelyGameProps> = ({ onBack }) => {
             aria-pressed={category === cat.id}
             onClick={() => handleCategoryChange(cat.id)}
           >
-            <span>{cat.emoji}</span>
-            <span>{cat.label}</span>
+            {cat.emoji} {cat.label}
           </button>
         ))}
       </div>
 
-      <div className="prompt-showcase" style={{ borderColor: 'rgba(16, 185, 129, 0.55)' }}>
-        <div className="pill-group" style={{ justifyContent: 'center' }}>
-          <span className="rule-chip rule-chip-cyan">
-            {catMeta?.emoji} {catMeta?.label ?? 'โหวตทั้งวง'}
-          </span>
-          <span className="rule-chip">
-            ข้อที่ {index + 1} / {deck.length}
-          </span>
-        </div>
+      <div className="prompt-showcase" style={{ borderColor: 'rgba(16, 185, 129, 0.45)' }}>
+        <span className="rule-chip">
+          {index + 1} / {deck.length}
+        </span>
 
         <p className="prompt-text">{activePrompt?.text}</p>
 
@@ -145,7 +105,7 @@ export const MostLikelyGame: React.FC<MostLikelyGameProps> = ({ onBack }) => {
           <div
             style={{
               fontFamily: 'var(--font-display)',
-              fontSize: 'clamp(2.5rem, 8vw, 4rem)',
+              fontSize: 'clamp(2.4rem, 1.8rem + 5vw, 3.6rem)',
               fontWeight: 800,
               color: countdown === 0 ? '#ff6b9d' : '#ffd166',
               lineHeight: 1.1,
@@ -154,29 +114,28 @@ export const MostLikelyGame: React.FC<MostLikelyGameProps> = ({ onBack }) => {
             {countdown > 0 ? countdown : noPointingRule ? '📣 ตะโกนชื่อเลย!' : '👉 ชี้เลย!'}
           </div>
         ) : voteDone ? (
-          <div className="rule-chip rule-chip-amber" style={{ fontSize: '1rem', padding: '0.5rem 1rem' }}>
-            🎯 ใครโดนโหวตเยอะสุดในตานี้ รับบทลงโทษไปเลย!
-          </div>
+          <span className="rule-chip rule-chip-amber">🎯 ใครโดนโหวตเยอะสุดรับบทลงโทษ!</span>
         ) : null}
 
-        <div className="pill-group" style={{ justifyContent: 'center', marginBlockStart: '0.35rem' }}>
+        <div className="action-stack two-col">
           <button
             type="button"
             className="btn btn-emerald btn-lg"
             disabled={countdown !== null}
-            onClick={startCountdown}
+            onClick={() => {
+              setVoteDone(false);
+              setCountdown(3);
+            }}
           >
-            <Timer size={20} aria-hidden="true" />
-            นับถอยหลัง 3... 2... 1!
+            <Timer size={19} aria-hidden="true" /> นับ 3-2-1
           </button>
           <button type="button" className="btn btn-primary btn-lg" onClick={handleNext}>
-            ข้อถัดไป
-            <ChevronRight size={20} aria-hidden="true" />
+            ข้อถัดไป <ChevronRight size={19} aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      <PenaltyQuickBar promptLabel="ใครคว้าแชมป์ข้อนี้? แตะชื่อเพื่อบันทึก (+1)" />
+      <PenaltyQuickBar />
     </div>
   );
 };

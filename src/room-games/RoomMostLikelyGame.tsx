@@ -5,14 +5,7 @@ import { useRoom } from '../context/RoomContext';
 import { RoomPenaltyBar } from './RoomPenaltyBar';
 
 export const RoomMostLikelyGame: React.FC = () => {
-  const {
-    room,
-    memberId,
-    isHost,
-    sendAction,
-    activePunishmentEmoji,
-    activePunishmentText,
-  } = useRoom();
+  const { room, memberId, isHost, sendAction } = useRoom();
 
   if (!room) return null;
   const ml = room.mostLikely;
@@ -20,7 +13,6 @@ export const RoomMostLikelyGame: React.FC = () => {
   const totalVotes = Object.keys(ml.votes).length;
   const connectedCount = room.members.filter((m) => m.connected).length;
 
-  // Build vote tally for reveal
   const tally = room.members
     .map((m) => {
       const voters = room.members.filter((voter) => ml.votes[voter.id] === m.id);
@@ -31,30 +23,27 @@ export const RoomMostLikelyGame: React.FC = () => {
   const maxVotes = tally[0]?.count ?? 0;
 
   return (
-    <div>
-      <div className="game-header-bar">
+    <div style={{ display: 'grid', gap: '0.85rem' }}>
+      <div className="game-header-bar" style={{ marginBlockEnd: 0 }}>
         <div className="game-header-left">
           {isHost ? (
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="nav-pill icon-only"
+              aria-label="กลับล็อบบี้"
               onClick={() => sendAction({ type: 'select_game', game: 'lobby' })}
             >
               <ArrowLeft size={16} aria-hidden="true" />
-              เปลี่ยนเกม
             </button>
           ) : null}
-          <div>
-            <h1 className="game-page-title">👉 ใครมีแนวโน้มสุด (โหวตลับบนมือถือ!)</h1>
-            <p className="game-page-sub">
-              แอบจิ้มโหวตเพื่อนบนเครื่องตัวเอง เฉลยพร้อมกัน! โดนเยอะสุดรับ {activePunishmentEmoji}{' '}
-              {activePunishmentText}
-            </p>
-          </div>
+          <h1 className="game-page-title">👉 ใครมีแนวโน้มสุด</h1>
         </div>
+        <span className="rule-chip rule-chip-amber">
+          <Vote size={14} aria-hidden="true" /> {totalVotes}/{connectedCount}
+        </span>
       </div>
 
-      <div className="pill-group" style={{ marginBlockEnd: '1.15rem' }}>
+      <div className="pill-scroll">
         {LIKELY_CATEGORIES.map((cat) => (
           <button
             key={cat.id}
@@ -69,32 +58,24 @@ export const RoomMostLikelyGame: React.FC = () => {
         ))}
       </div>
 
-      <div className="prompt-showcase" style={{ borderColor: 'rgba(16, 185, 129, 0.55)' }}>
-        <div className="pill-group" style={{ justifyContent: 'center' }}>
-          <span className="rule-chip rule-chip-cyan">
-            ข้อที่ {ml.cardNumber} / {ml.totalCount}
-          </span>
-          <span className="rule-chip rule-chip-amber">
-            <Vote size={14} aria-hidden="true" /> โหวตแล้ว {totalVotes} / {connectedCount} คน
-          </span>
-        </div>
+      <div className="prompt-showcase" style={{ borderColor: 'rgba(16, 185, 129, 0.45)' }}>
+        <span className="rule-chip">
+          {ml.cardNumber} / {ml.totalCount}
+        </span>
 
         <p className="prompt-text">{ml.currentPrompt?.text}</p>
 
         {!ml.revealed ? (
           <>
-            <div style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
-              {myVoteTarget
-                ? '✅ คุณลงคะแนนลับแล้ว! (เปลี่ยนใจจิ้มใหม่ได้ก่อนเฉลย)'
-                : '👇 จิ้มชื่อเพื่อนที่คุณคิดว่าตรงที่สุดบนหน้าจอคุณเลย:'}
+            <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+              {myVoteTarget ? '✅ โหวตแล้ว (เปลี่ยนใจจิ้มใหม่ได้)' : '👇 แตะโหวตชื่อเพื่อนเลย:'}
             </div>
-
             <div
               style={{
                 inlineSize: '100%',
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(145px, 1fr))',
-                gap: '0.55rem',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))',
+                gap: '0.45rem',
               }}
             >
               {room.members.map((m) => {
@@ -117,16 +98,15 @@ export const RoomMostLikelyGame: React.FC = () => {
             {isHost ? (
               <button
                 type="button"
-                className="btn btn-primary"
-                style={{ marginBlockStart: '0.35rem' }}
+                className="btn btn-primary btn-block"
                 onClick={() => sendAction({ type: 'likely_reveal' })}
               >
-                <Eye size={18} aria-hidden="true" /> เฉลยผลโหวตเลย!
+                <Eye size={17} aria-hidden="true" /> เฉลยผลโหวต
               </button>
             ) : null}
           </>
         ) : (
-          <div style={{ inlineSize: '100%', display: 'grid', gap: '0.6rem', textAlign: 'start' }}>
+          <div style={{ inlineSize: '100%', display: 'grid', gap: '0.55rem', textAlign: 'start' }}>
             {tally.map(({ member, count, voters }) => {
               const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
               const isWinner = maxVotes > 0 && count === maxVotes;
@@ -134,7 +114,7 @@ export const RoomMostLikelyGame: React.FC = () => {
                 <div
                   key={member.id}
                   style={{
-                    padding: '0.65rem 0.85rem',
+                    padding: '0.6rem 0.8rem',
                     borderRadius: 'var(--radius-md)',
                     background: isWinner ? 'var(--accent-rose-soft)' : 'var(--bg-surface)',
                     border: isWinner
@@ -142,30 +122,21 @@ export const RoomMostLikelyGame: React.FC = () => {
                       : '1px solid var(--border-subtle)',
                   }}
                 >
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      marginBlockEnd: '0.35rem',
-                    }}
-                  >
-                    <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.02rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBlockEnd: '0.3rem' }}>
+                    <strong>
                       {isWinner ? '👑 ' : ''}
                       {member.avatar} {member.name}
                     </strong>
-                    <span style={{ fontWeight: 700, color: isWinner ? '#ff85b3' : 'var(--text-secondary)' }}>
+                    <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>
                       {count} โหวต ({pct}%)
                     </span>
                   </div>
                   <div
                     style={{
-                      blockSize: '8px',
+                      blockSize: '7px',
                       borderRadius: '999px',
                       background: 'rgba(255,255,255,0.1)',
                       overflow: 'clip',
-                      marginBlockEnd: voters.length > 0 ? '0.35rem' : 0,
                     }}
                   >
                     <div
@@ -177,8 +148,8 @@ export const RoomMostLikelyGame: React.FC = () => {
                     />
                   </div>
                   {voters.length > 0 ? (
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      โหวตโดย: {voters.map((v) => `${v.avatar}${v.name}`).join(', ')}
+                    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBlockStart: '0.25rem' }}>
+                      {voters.map((v) => `${v.avatar}${v.name}`).join(', ')}
                     </div>
                   ) : null}
                 </div>
@@ -186,18 +157,17 @@ export const RoomMostLikelyGame: React.FC = () => {
             })}
 
             {isHost ? (
-              <div style={{ textAlign: 'center', marginBlockStart: '0.5rem' }}>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-lg"
-                  onClick={() => sendAction({ type: 'likely_next' })}
-                >
-                  เปิดข้อถัดไป <ChevronRight size={20} aria-hidden="true" />
-                </button>
-              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-lg btn-block"
+                style={{ marginBlockStart: '0.35rem' }}
+                onClick={() => sendAction({ type: 'likely_next' })}
+              >
+                ข้อถัดไป <ChevronRight size={19} aria-hidden="true" />
+              </button>
             ) : (
-              <p style={{ textAlign: 'center', color: 'var(--text-muted)', margin: '0.4rem 0 0' }}>
-                รอหัวห้องกดเปิดข้อถัดไป...
+              <p style={{ textAlign: 'center', color: 'var(--text-muted)', margin: '0.25rem 0 0', fontSize: '0.86rem' }}>
+                รอหัวห้องกดข้อถัดไป...
               </p>
             )}
           </div>

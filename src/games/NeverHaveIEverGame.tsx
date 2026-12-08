@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, ChevronRight, Plus, Shuffle } from 'lucide-react';
+import { ChevronRight, Plus, Shuffle } from 'lucide-react';
 import { DEFAULT_NEVER_PROMPTS, NEVER_CATEGORIES } from '../data/neverHaveIEverData';
 import type { NeverCategory, NeverPrompt } from '../types/party';
 import { createId, shuffleArray } from '../utils/shuffle';
@@ -19,13 +19,13 @@ function loadCustomNever(): NeverPrompt[] {
     const raw = localStorage.getItem(CUSTOM_NEVER_KEY);
     if (raw) return JSON.parse(raw) as NeverPrompt[];
   } catch {
-    // Ignore storage error
+    // Ignore
   }
   return [];
 }
 
-export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = ({ onBack }) => {
-  const { activePunishmentEmoji, activePunishmentText } = useParty();
+export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
+  const { activePunishmentEmoji } = useParty();
 
   const [category, setCategory] = useState<NeverCategory>('all');
   const [customPrompts, setCustomPrompts] = useState<NeverPrompt[]>(() => loadCustomNever());
@@ -64,14 +64,6 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = ({ onBack }
     }
   };
 
-  const handleShuffle = () => {
-    soundEngine.playShuffle();
-    const filtered =
-      category === 'all' ? allPrompts : allPrompts.filter((p) => p.category === category);
-    setDeck(shuffleArray(filtered));
-    setCardIndex(0);
-  };
-
   const handleAddCustom = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = newText.trim();
@@ -88,7 +80,7 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = ({ onBack }
     try {
       localStorage.setItem(CUSTOM_NEVER_KEY, JSON.stringify(nextCustom));
     } catch {
-      // Ignore storage error
+      // Ignore
     }
     setDeck((prev) => [item, ...prev]);
     setCardIndex(0);
@@ -98,53 +90,35 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = ({ onBack }
   };
 
   const activeCard = deck[cardIndex];
-  const catMeta = NEVER_CATEGORIES.find((c) => c.id === activeCard?.category);
 
   return (
-    <div>
-      <div className="game-header-bar">
-        <div className="game-header-left">
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => {
-              soundEngine.playTap();
-              onBack();
-            }}
-          >
-            <ArrowLeft size={16} aria-hidden="true" />
-            หน้าหลัก
-          </button>
-          <div>
-            <h1 className="game-page-title">🙊 ไม่เคย...เลย (Never Have I Ever)</h1>
-            <p className="game-page-sub">
-              ใครที่ "เคยทำ" ตามประโยคบนจอ ต้องรับบทลงโทษ ({activePunishmentEmoji}{' '}
-              {activePunishmentText})!
-            </p>
-          </div>
-        </div>
-
+    <div style={{ display: 'grid', gap: '0.85rem' }}>
+      <div className="game-header-bar" style={{ marginBlockEnd: 0 }}>
+        <h1 className="game-page-title">🙊 ไม่เคย...เลย</h1>
         <div className="nav-controls">
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
+            className="nav-pill icon-only"
+            aria-label="เพิ่มประโยคเอง"
             onClick={() => {
               soundEngine.playTap();
               setAddModalOpen(true);
             }}
           >
-            <Plus size={16} aria-hidden="true" />
-            เพิ่มประโยคเอง
+            <Plus size={17} aria-hidden="true" />
           </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={handleShuffle}>
+          <button
+            type="button"
+            className="nav-pill icon-only"
+            aria-label="สับกองใหม่"
+            onClick={() => handleChangeCategory(category)}
+          >
             <Shuffle size={16} aria-hidden="true" />
-            สับกองใหม่
           </button>
         </div>
       </div>
 
-      {/* Category Filter */}
-      <div className="pill-group" style={{ marginBlockEnd: '1.25rem' }}>
+      <div className="pill-scroll">
         {NEVER_CATEGORIES.map((cat) => (
           <button
             key={cat.id}
@@ -153,97 +127,59 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = ({ onBack }
             aria-pressed={category === cat.id}
             onClick={() => handleChangeCategory(cat.id)}
           >
-            <span>{cat.emoji}</span>
-            <span>{cat.label}</span>
+            {cat.emoji} {cat.label}
           </button>
         ))}
       </div>
 
-      {/* Showcase Card */}
-      <div className="prompt-showcase" style={{ borderColor: 'rgba(168, 85, 247, 0.55)' }}>
-        <div className="pill-group" style={{ justifyContent: 'center' }}>
-          <span className="rule-chip rule-chip-violet">
-            {catMeta?.emoji} {catMeta?.label ?? 'สุ่ม'}
-          </span>
-          <span className="rule-chip">
-            ใบที่ {Math.min(cardIndex + 1, deck.length)} / {deck.length}
-          </span>
-          {activeCard?.isCustom ? (
-            <span className="rule-chip rule-chip-amber">✨ ประโยคของวง</span>
-          ) : null}
-        </div>
+      <div className="prompt-showcase" style={{ borderColor: 'rgba(168, 85, 247, 0.45)' }}>
+        <span className="rule-chip">
+          {Math.min(cardIndex + 1, deck.length)} / {deck.length}
+        </span>
 
         <p className="prompt-text">{activeCard?.text ?? 'พร้อมเริ่ม!'}</p>
 
-        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
-          🙋‍♂️ ใครที่ <strong>เคยทำมาแล้ว</strong> ยกมือสารภาพแล้วรับ {activePunishmentEmoji}{' '}
-          {activePunishmentText} ไปเลย!
+        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+          ใครที่ <strong>เคยทำ</strong> รับบทลงโทษเลย {activePunishmentEmoji}
         </p>
 
-        <button type="button" className="btn btn-primary btn-lg" onClick={handleNext}>
-          เปิดประโยคถัดไป
-          <ChevronRight size={20} aria-hidden="true" />
+        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={handleNext}>
+          ข้อถัดไป <ChevronRight size={20} aria-hidden="true" />
         </button>
       </div>
 
-      <PenaltyQuickBar promptLabel="ใครเคยทำข้อนี้บ้าง? แตะชื่อคนที่โดน (+1)" />
+      <PenaltyQuickBar />
 
-      {/* Add Custom Modal */}
       <NativeDialog
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
-        title="✨ เพิ่มประโยค 'ฉันไม่เคย...' ของแก๊งคุณ"
+        title="✨ เพิ่มประโยค 'ฉันไม่เคย...'"
       >
         <form onSubmit={handleAddCustom} style={{ display: 'grid', gap: '0.85rem' }}>
-          <div>
-            <div style={{ fontSize: '0.86rem', marginBlockEnd: '0.35rem', fontWeight: 600 }}>
-              หมวดหมู่:
-            </div>
-            <div className="pill-group">
-              {NEVER_CATEGORIES.filter((c) => c.id !== 'all').map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  className={`filter-pill ${newCat === cat.id ? 'is-active' : ''}`}
-                  aria-pressed={newCat === cat.id}
-                  onClick={() => setNewCat(cat.id as Exclude<NeverCategory, 'all'>)}
-                >
-                  {cat.emoji} {cat.label}
-                </button>
-              ))}
-            </div>
+          <div className="pill-group">
+            {NEVER_CATEGORIES.filter((c) => c.id !== 'all').map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                className={`filter-pill ${newCat === cat.id ? 'is-active' : ''}`}
+                aria-pressed={newCat === cat.id}
+                onClick={() => setNewCat(cat.id as Exclude<NeverCategory, 'all'>)}
+              >
+                {cat.emoji} {cat.label}
+              </button>
+            ))}
           </div>
-
-          <div>
-            <label
-              htmlFor="custom-never-input"
-              style={{ display: 'block', fontSize: '0.86rem', marginBlockEnd: '0.35rem', fontWeight: 600 }}
-            >
-              ฉันไม่เคย...
-            </label>
-            <textarea
-              id="custom-never-input"
-              className="text-area"
-              rows={3}
-              placeholder="พิมพ์ต่อท้ายได้เลย เช่น แอบยืมเสื้อเพื่อนแล้วไม่คืน..."
-              value={newText}
-              onChange={(e) => setNewText(e.target.value)}
-              required
-            />
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setAddModalOpen(false)}
-            >
-              ยกเลิก
-            </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={!newText.trim()}>
-              เพิ่มลงกองเลย!
-            </button>
-          </div>
+          <textarea
+            className="text-area"
+            rows={3}
+            placeholder="พิมพ์ต่อท้ายได้เลย..."
+            value={newText}
+            onChange={(e) => setNewText(e.target.value)}
+            required
+          />
+          <button type="submit" className="btn btn-primary btn-block" disabled={!newText.trim()}>
+            เพิ่มลงกอง
+          </button>
         </form>
       </NativeDialog>
     </div>

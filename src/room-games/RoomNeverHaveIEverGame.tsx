@@ -8,14 +8,7 @@ import { NativeDialog } from '../components/NativeDialog';
 import { RoomPenaltyBar } from './RoomPenaltyBar';
 
 export const RoomNeverHaveIEverGame: React.FC = () => {
-  const {
-    room,
-    memberId,
-    isHost,
-    sendAction,
-    activePunishmentEmoji,
-    activePunishmentText,
-  } = useRoom();
+  const { room, memberId, isHost, sendAction, activePunishmentEmoji } = useRoom();
 
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [newText, setNewText] = useState('');
@@ -36,52 +29,47 @@ export const RoomNeverHaveIEverGame: React.FC = () => {
   };
 
   return (
-    <div>
-      <div className="game-header-bar">
+    <div style={{ display: 'grid', gap: '0.85rem' }}>
+      <div className="game-header-bar" style={{ marginBlockEnd: 0 }}>
         <div className="game-header-left">
           {isHost ? (
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="nav-pill icon-only"
+              aria-label="กลับล็อบบี้"
               onClick={() => sendAction({ type: 'select_game', game: 'lobby' })}
             >
               <ArrowLeft size={16} aria-hidden="true" />
-              เปลี่ยนเกม
             </button>
           ) : null}
-          <div>
-            <h1 className="game-page-title">🙊 ไม่เคย...เลย (กดสารภาพบนมือถือ!)</h1>
-            <p className="game-page-sub">
-              ใครเคยทำ กดสารภาพบนมือถือตัวเองเลย! • บทลงโทษ: {activePunishmentEmoji}{' '}
-              {activePunishmentText}
-            </p>
-          </div>
+          <h1 className="game-page-title">🙊 ไม่เคย...เลย</h1>
         </div>
-
         <div className="nav-controls">
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
+            className="nav-pill icon-only"
+            aria-label="แอบเพิ่มประโยค"
             onClick={() => {
               soundEngine.playTap();
               setAddModalOpen(true);
             }}
           >
-            <Plus size={15} aria-hidden="true" /> แอบเพิ่มประโยค
+            <Plus size={17} aria-hidden="true" />
           </button>
           {isHost ? (
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="nav-pill icon-only"
+              aria-label="สับกองใหม่"
               onClick={() => sendAction({ type: 'never_shuffle' })}
             >
-              <Shuffle size={15} aria-hidden="true" /> สับกองใหม่
+              <Shuffle size={16} aria-hidden="true" />
             </button>
           ) : null}
         </div>
       </div>
 
-      <div className="pill-group" style={{ marginBlockEnd: '1.15rem' }}>
+      <div className="pill-scroll">
         {NEVER_CATEGORIES.map((cat) => (
           <button
             key={cat.id}
@@ -96,27 +84,21 @@ export const RoomNeverHaveIEverGame: React.FC = () => {
         ))}
       </div>
 
-      <div className="prompt-showcase" style={{ borderColor: 'rgba(168, 85, 247, 0.55)' }}>
-        <div className="pill-group" style={{ justifyContent: 'center' }}>
-          <span className="rule-chip rule-chip-violet">
-            ใบที่ {nh.cardNumber} / {nh.totalCount}
-          </span>
-          {nh.currentPrompt?.isCustom ? (
-            <span className="rule-chip rule-chip-amber">✨ ประโยคลับจากเพื่อนในห้อง!</span>
-          ) : null}
-        </div>
+      <div className="prompt-showcase" style={{ borderColor: 'rgba(168, 85, 247, 0.45)' }}>
+        <span className="rule-chip">
+          {nh.cardNumber} / {nh.totalCount}
+        </span>
 
         <p className="prompt-text">{nh.currentPrompt?.text ?? 'พร้อมเริ่ม!'}</p>
 
-        {/* Everyone answers on their OWN phone! */}
-        <div className="pill-group" style={{ justifyContent: 'center' }}>
+        <div className="action-stack two-col">
           <button
             type="button"
             className={`btn btn-lg ${myAnswer === 'did' ? 'btn-rose' : 'btn-secondary'}`}
             aria-pressed={myAnswer === 'did'}
             onClick={() => sendAction({ type: 'never_respond', answer: 'did' })}
           >
-            🙋‍♂️ ฉันเคยทำ! (รับโทษ {activePunishmentEmoji})
+            🙋‍♂️ ฉันเคย! ({activePunishmentEmoji})
           </button>
           <button
             type="button"
@@ -124,86 +106,35 @@ export const RoomNeverHaveIEverGame: React.FC = () => {
             aria-pressed={myAnswer === 'never'}
             onClick={() => sendAction({ type: 'never_respond', answer: 'never' })}
           >
-            😇 ฉันไม่เคย!
+            😇 ไม่เคย
           </button>
         </div>
 
-        {/* Live Confession Tally */}
-        <div
-          style={{
-            inlineSize: '100%',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '0.65rem',
-            marginBlockStart: '0.5rem',
-            textAlign: 'start',
-          }}
-        >
-          <div
-            style={{
-              padding: '0.75rem',
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--accent-rose-soft)',
-              border: '1px solid rgba(255, 59, 127, 0.45)',
-            }}
-          >
-            <div style={{ fontWeight: 700, fontSize: '0.88rem', marginBlockEnd: '0.35rem' }}>
-              🍻 สารภาพว่าเคยทำ ({confessedMembers.length} คน):
-            </div>
-            <div className="pill-group">
-              {confessedMembers.length === 0 ? (
-                <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                  ยังไม่มีใครยกมือ...
-                </span>
-              ) : (
-                confessedMembers.map((m) => (
-                  <span key={m.id} className="rule-chip rule-chip-danger">
-                    {m.avatar} {m.name}
-                  </span>
-                ))
-              )}
-            </div>
+        {(confessedMembers.length > 0 || innocentMembers.length > 0) ? (
+          <div className="pill-group" style={{ justifyContent: 'center' }}>
+            {confessedMembers.map((m) => (
+              <span key={m.id} className="rule-chip rule-chip-danger">
+                🙋‍♂️ {m.avatar} {m.name}
+              </span>
+            ))}
+            {innocentMembers.map((m) => (
+              <span key={m.id} className="rule-chip">
+                😇 {m.avatar} {m.name}
+              </span>
+            ))}
           </div>
-
-          <div
-            style={{
-              padding: '0.75rem',
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--accent-emerald-soft)',
-              border: '1px solid rgba(16, 185, 129, 0.4)',
-            }}
-          >
-            <div style={{ fontWeight: 700, fontSize: '0.88rem', marginBlockEnd: '0.35rem' }}>
-              😇 ใสสะอาด ไม่เคย ({innocentMembers.length} คน):
-            </div>
-            <div className="pill-group">
-              {innocentMembers.length === 0 ? (
-                <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                  รอเพื่อนกดตอบ...
-                </span>
-              ) : (
-                innocentMembers.map((m) => (
-                  <span key={m.id} className="rule-chip">
-                    {m.avatar} {m.name}
-                  </span>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
+        ) : null}
 
         {isHost ? (
           <button
             type="button"
-            className="btn btn-primary btn-lg"
+            className="btn btn-primary btn-lg btn-block"
             onClick={() => sendAction({ type: 'never_next' })}
           >
-            เปิดประโยคถัดไป <ChevronRight size={20} aria-hidden="true" />
+            ข้อถัดไป <ChevronRight size={19} aria-hidden="true" />
           </button>
         ) : (
-          <span style={{ fontSize: '0.86rem', color: 'var(--text-muted)' }}>
-            รอหัวห้องกดเปิดประโยคถัดไป...
-          </span>
+          <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>รอหัวห้องกดข้อถัดไป...</span>
         )}
       </div>
 
@@ -212,7 +143,7 @@ export const RoomNeverHaveIEverGame: React.FC = () => {
       <NativeDialog
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
-        title="✨ แอบเพิ่มประโยค 'ฉันไม่เคย...' เข้าห้อง"
+        title="✨ เพิ่มประโยค 'ฉันไม่เคย...'"
       >
         <form onSubmit={handleAddCustom} style={{ display: 'grid', gap: '0.85rem' }}>
           <div className="pill-group">
@@ -231,23 +162,14 @@ export const RoomNeverHaveIEverGame: React.FC = () => {
           <textarea
             className="text-area"
             rows={3}
-            placeholder="พิมพ์ประโยคแฉเพื่อนแบบเนียนๆ..."
+            placeholder="พิมพ์ประโยคแฉเพื่อน..."
             value={newText}
             onChange={(e) => setNewText(e.target.value)}
             required
           />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setAddModalOpen(false)}
-            >
-              ยกเลิก
-            </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={!newText.trim()}>
-              ใส่เข้ากองถัดไป!
-            </button>
-          </div>
+          <button type="submit" className="btn btn-primary btn-block" disabled={!newText.trim()}>
+            เพิ่มเข้ากอง
+          </button>
         </form>
       </NativeDialog>
     </div>
