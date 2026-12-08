@@ -1,11 +1,11 @@
 import type { LikelyCategory, MostLikelyPrompt } from '../types/party';
 
 export const LIKELY_CATEGORIES: { id: LikelyCategory; label: string; emoji: string }[] = [
-  { id: 'all', label: 'ทั้งหมด', emoji: '🎲' },
-  { id: 'party', label: 'สายปาร์ตี้', emoji: '🍻' },
-  { id: 'love', label: 'ความรัก', emoji: '💘' },
-  { id: 'funny', label: 'สายฮา & ชีวิต', emoji: '😂' },
-  { id: 'wild', label: 'สายเดือด', emoji: '🌶️' },
+  { id: 'all', label: 'ทั้งหมด', emoji: '' },
+  { id: 'party', label: 'สายปาร์ตี้', emoji: '' },
+  { id: 'love', label: 'ความรัก', emoji: '' },
+  { id: 'funny', label: 'สายฮา & ชีวิต', emoji: '' },
+  { id: 'wild', label: 'สายเดือด', emoji: '' },
 ];
 
 export const MOST_LIKELY_PROMPTS: MostLikelyPrompt[] = [

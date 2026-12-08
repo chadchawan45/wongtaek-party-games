@@ -9,12 +9,14 @@ import {
   PUNISHMENT_PRESETS,
 } from './PartyContext';
 
+import { normalizeAvatarId } from '../data/avatarCatalog';
+
 const DEFAULT_PLAYERS: Player[] = [
-  { id: 'p-1', name: 'ต้น', avatar: '😎', penalties: 0 },
-  { id: 'p-2', name: 'มุก', avatar: '🦊', penalties: 0 },
-  { id: 'p-3', name: 'บอส', avatar: '🤠', penalties: 0 },
-  { id: 'p-4', name: 'พลอย', avatar: '🦄', penalties: 0 },
-  { id: 'p-5', name: 'เจมส์', avatar: '🐸', penalties: 0 },
+  { id: 'p-1', name: 'ต้น', avatar: 'glasses', penalties: 0 },
+  { id: 'p-2', name: 'มุก', avatar: 'cat', penalties: 0 },
+  { id: 'p-3', name: 'บอส', avatar: 'crown', penalties: 0 },
+  { id: 'p-4', name: 'พลอย', avatar: 'diamond', penalties: 0 },
+  { id: 'p-5', name: 'เจมส์', avatar: 'clover', penalties: 0 },
 ];
 
 interface StoredSettings {
@@ -35,7 +37,7 @@ function loadInitialSettings(): StoredSettings {
       return {
         players:
           Array.isArray(parsed.players) && parsed.players.length > 0
-            ? parsed.players
+            ? parsed.players.map((p) => ({ ...p, avatar: normalizeAvatarId(p.avatar) }))
             : DEFAULT_PLAYERS,
         punishment: parsed.punishment ?? { preset: 'drink', customText: '' },
         soundEnabled: parsed.soundEnabled ?? true,

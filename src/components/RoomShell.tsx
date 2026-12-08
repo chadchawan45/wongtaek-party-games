@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
-  ChevronRight,
+  Ban,
+  Crown,
   LogOut,
   QrCode,
   RotateCcw,
@@ -12,6 +13,7 @@ import {
 import { PUNISHMENT_PRESETS } from '../context/PartyContext';
 import { useRoom } from '../context/RoomContext';
 import type { RoomGameId } from '../types/room';
+import { PlayerAvatar, PunishmentIcon } from './PartyGraphics';
 import { soundEngine } from '../utils/sound';
 import { NativeDialog } from './NativeDialog';
 import { RoomInviteDialog } from './RoomInviteDialog';
@@ -27,18 +29,18 @@ interface RoomGameOption {
   id: Exclude<RoomGameId, 'lobby'>;
   title: string;
   hint: string;
-  emoji: string;
+  art: string;
   accent: string;
 }
 
 const ROOM_GAMES: RoomGameOption[] = [
-  { id: 'ohana', title: 'ไพ่โอฮาน่า', hint: 'จั่วไพ่ตามคิว ซิงก์ทุกจอ', emoji: '🃏', accent: '#ffb703' },
-  { id: 'spyfall', title: 'สปายฟอล', hint: 'ดูบทบาทลับบนมือถือตัวเอง', emoji: '🕵️', accent: '#22d3ee' },
-  { id: 'truth-or-dare', title: 'กล้าหรือท้า', hint: 'สุ่มคนโดน เลือกบนเครื่องตัวเอง', emoji: '🔥', accent: '#ff3b7f' },
-  { id: 'never-have-i-ever', title: 'ไม่เคย...เลย', hint: 'กดสารภาพสดบนมือถือ', emoji: '🙊', accent: '#a855f7' },
-  { id: 'most-likely', title: 'ใครมีแนวโน้มสุด', hint: 'โหวตลับแล้วเฉลยพร้อมกัน', emoji: '👉', accent: '#10b981' },
-  { id: 'time-bomb', title: 'ระเบิดเวลา', hint: 'โยนระเบิดข้ามมือถือ', emoji: '💣', accent: '#fb923c' },
-  { id: 'party-wheel', title: 'วงล้อวัดดวง', hint: 'หมุนพร้อมกันทุกเครื่อง', emoji: '🎡', accent: '#ffb703' },
+  { id: 'ohana', title: 'ไพ่วงแตก', hint: 'จั่วไพ่ตามคิว ซิงก์ทุกจอ', art: '/art/kings-cup.jpg', accent: '#ffb703' },
+  { id: 'spyfall', title: 'สายลับในวง', hint: 'ดูบทบาทลับบนมือถือตัวเอง', art: '/art/spy-hunt.jpg', accent: '#22d3ee' },
+  { id: 'truth-or-dare', title: 'กล้าหรือท้า', hint: 'เลือกบนเครื่องตัวเอง', art: '/art/truth-dare.jpg', accent: '#ff3b7f' },
+  { id: 'never-have-i-ever', title: 'ไม่เคย...เลย', hint: 'กดสารภาพสดบนมือถือ', art: '/art/never-ever.jpg', accent: '#a855f7' },
+  { id: 'most-likely', title: 'ใครมีแนวโน้มสุด', hint: 'โหวตลับ เฉลยพร้อมกัน', art: '/art/most-likely.jpg', accent: '#10b981' },
+  { id: 'time-bomb', title: 'ระเบิดเวลา', hint: 'โยนระเบิดข้ามมือถือ', art: '/art/time-bomb.jpg', accent: '#fb923c' },
+  { id: 'party-wheel', title: 'วงล้อวัดดวง', hint: 'หมุนพร้อมกันทุกเครื่อง', art: '/art/party-wheel.jpg', accent: '#ffb703' },
 ];
 
 export const RoomShell: React.FC = () => {
@@ -49,7 +51,6 @@ export const RoomShell: React.FC = () => {
     isHost,
     leaveRoom,
     sendAction,
-    activePunishmentEmoji,
     activePunishmentText,
   } = useRoom();
 
@@ -80,7 +81,7 @@ export const RoomShell: React.FC = () => {
             <WifiOff size={14} aria-hidden="true" />
           )}
           <span style={{ letterSpacing: '0.08em' }}>#{room.code}</span>
-          <span style={{ opacity: 0.75, fontSize: '0.8rem' }}>· {connectedCount} คน</span>
+          <span style={{ opacity: 0.78, fontSize: '0.8rem' }}>· {connectedCount} คน</span>
         </button>
 
         <div className="nav-controls">
@@ -133,8 +134,17 @@ export const RoomShell: React.FC = () => {
               <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.02rem' }}>
                 สมาชิกในห้อง ({room.members.length} คน)
               </strong>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                {activePunishmentEmoji} {activePunishmentText}
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  fontSize: '0.8rem',
+                  color: 'var(--text-muted)',
+                }}
+              >
+                <PunishmentIcon preset={room.punishment.preset} size={14} />
+                <span>{activePunishmentText}</span>
               </span>
             </div>
 
@@ -146,13 +156,11 @@ export const RoomShell: React.FC = () => {
                   <span
                     key={m.id}
                     className={`rule-chip ${isMe ? 'rule-chip-cyan' : ''}`}
-                    style={{ opacity: m.connected ? 1 : 0.5 }}
+                    style={{ opacity: m.connected ? 1 : 0.5, paddingInlineStart: '0.35rem' }}
                   >
-                    <span aria-hidden="true">{m.avatar}</span>
-                    <span>
-                      {m.name}
-                      {isMemberHost ? ' 👑' : ''}
-                    </span>
+                    <PlayerAvatar avatar={m.avatar} size={22} />
+                    <span>{m.name}</span>
+                    {isMemberHost ? <Crown size={13} color="#ffd166" aria-label="หัวห้อง" /> : null}
                     {isHost && !isMe ? (
                       <button
                         type="button"
@@ -174,33 +182,41 @@ export const RoomShell: React.FC = () => {
             </div>
           </section>
 
-          {/* Clean Mobile Game List */}
-          <h2 className="hub-section-title">
-            {isHost ? 'เลือกเกมที่จะเล่นพร้อมกัน' : 'รอหัวห้องเลือกเกม...'}
-          </h2>
-          <ul className="game-list" role="list">
+          <div className="hub-section-row">
+            <h2 className="hub-section-title">
+              {isHost ? 'เลือกเกมที่จะเล่นพร้อมกัน' : 'รอหัวห้องเลือกเกม...'}
+            </h2>
+            <span className="hub-section-count">7 เกม</span>
+          </div>
+
+          <ul className="arcade-grid" role="list">
             {ROOM_GAMES.map((g) => (
               <li key={g.id}>
                 <button
                   type="button"
                   disabled={!isHost}
-                  className="game-row"
-                  style={{ '--row-accent': g.accent } as React.CSSProperties}
+                  className="arcade-tile"
+                  style={{ '--tile-accent': g.accent } as React.CSSProperties}
                   onClick={() => {
                     soundEngine.playTap();
                     sendAction({ type: 'select_game', game: g.id });
                   }}
                 >
-                  <span className="game-row-icon" aria-hidden="true">
-                    {g.emoji}
+                  <span className="arcade-art-frame">
+                    <img
+                      src={g.art}
+                      alt=""
+                      width={240}
+                      height={180}
+                      loading="lazy"
+                      decoding="async"
+                      className="arcade-art-img"
+                    />
                   </span>
-                  <span className="game-row-body">
-                    <span className="game-row-title">{g.title}</span>
-                    <span className="game-row-hint">{g.hint}</span>
+                  <span className="arcade-tile-meta">
+                    <span className="arcade-tile-title">{g.title}</span>
+                    <span className="arcade-tile-hint">{g.hint}</span>
                   </span>
-                  {isHost ? (
-                    <ChevronRight size={20} aria-hidden="true" className="game-row-chevron" />
-                  ) : null}
                 </button>
               </li>
             ))}
@@ -217,18 +233,16 @@ export const RoomShell: React.FC = () => {
       {room.activeGame === 'time-bomb' ? <RoomTimeBombGame /> : null}
       {room.activeGame === 'party-wheel' ? <RoomPartyWheelGame /> : null}
 
-      {/* QR Invite Dialog */}
       <RoomInviteDialog
         open={inviteOpen}
         onClose={() => setInviteOpen(false)}
         roomCode={room.code}
       />
 
-      {/* Room Punishment & Rules Dialog */}
       <NativeDialog
         open={punishmentOpen}
         onClose={() => setPunishmentOpen(false)}
-        title={`⚖️ กติกาห้อง #${room.code}`}
+        title={`กติกาห้อง #${room.code}`}
         footer={
           <>
             {isHost ? (
@@ -278,8 +292,18 @@ export const RoomShell: React.FC = () => {
                   textAlign: 'start',
                 }}
               >
-                <span style={{ fontSize: '1.3rem' }} aria-hidden="true">
-                  {preset.emoji}
+                <span
+                  className="vector-avatar"
+                  style={{
+                    inlineSize: '2.1rem',
+                    blockSize: '2.1rem',
+                    background: active
+                      ? 'linear-gradient(135deg, #ffb703, #f48c06)'
+                      : 'rgba(255,255,255,0.08)',
+                    color: active ? '#160d00' : 'var(--text-primary)',
+                  }}
+                >
+                  <PunishmentIcon preset={preset.id} size={17} />
                 </span>
                 <div>
                   <strong style={{ fontFamily: 'var(--font-display)' }}>{preset.label}</strong>
@@ -329,7 +353,10 @@ export const RoomShell: React.FC = () => {
             border: '1px solid var(--border-subtle)',
           }}
         >
-          <strong>🚫 กฎห้ามชี้นิ้วตลอดเกม</strong>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700 }}>
+            <Ban size={16} color="#ff7ab0" aria-hidden="true" />
+            กฎห้ามชี้นิ้วตลอดเกม
+          </span>
           <button
             type="button"
             className={`btn btn-sm ${room.noPointingRule ? 'btn-rose' : 'btn-secondary'}`}

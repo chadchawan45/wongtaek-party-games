@@ -1,14 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft as ArrowLeftIcon,
+  ArrowRight as ArrowRightIcon,
+  Ban,
   BookOpen,
+  Brain,
+  Clock,
   Crown,
   Dices,
+  Hand,
   History,
   Play,
   Plus,
   RotateCcw,
   Shuffle,
+  Sparkles,
   Square,
+  Swords,
 } from 'lucide-react';
 import {
   CARD_RANKS,
@@ -24,6 +32,7 @@ import type { ActiveKingRule, CardRank, OhanaCardRule, PlayingCard } from '../ty
 import { createId, pickRandom, shuffleArray } from '../utils/shuffle';
 import { soundEngine } from '../utils/sound';
 import { useParty } from '../context/PartyContext';
+import { PlayerAvatar, SuitSvg } from '../components/PartyGraphics';
 import { NativeDialog } from '../components/NativeDialog';
 import { PenaltyQuickBar } from '../components/PenaltyQuickBar';
 
@@ -53,7 +62,7 @@ function loadOhanaRules(): Record<CardRank, OhanaCardRule> {
 }
 
 export const OhanaGame: React.FC<OhanaGameProps> = () => {
-  const { players, activePunishmentEmoji, noPointingRule } = useParty();
+  const { players, noPointingRule } = useParty();
 
   const [rules, setRules] = useState<Record<CardRank, OhanaCardRule>>(() => loadOhanaRules());
   const [deck, setDeck] = useState<PlayingCard[]>(() => shuffleArray(createStandardDeck()));
@@ -191,9 +200,17 @@ export const OhanaGame: React.FC<OhanaGameProps> = () => {
 
   return (
     <div className="ohana-stack">
-      {/* Slim Header */}
       <div className="game-header-bar" style={{ marginBlockEnd: 0 }}>
-        <h1 className="game-page-title">🃏 ไพ่โอฮาน่า</h1>
+        <div className="game-header-left">
+          <img
+            src="/art/kings-cup.jpg"
+            alt=""
+            width={36}
+            height={36}
+            className="game-header-thumb"
+          />
+          <h1 className="game-page-title">ไพ่วงแตก (King&apos;s Cup)</h1>
+        </div>
         <div className="nav-controls">
           <button
             type="button"
@@ -227,30 +244,39 @@ export const OhanaGame: React.FC<OhanaGameProps> = () => {
         </div>
       </div>
 
-      {/* Slim Turn Bar */}
       <div className="ohana-turn-bar">
-        <span>
-          ตาถัดไป:{' '}
-          <strong style={{ color: 'var(--accent-amber)' }}>
-            {nextUpPlayer ? `${nextUpPlayer.avatar} ${nextUpPlayer.name}` : 'เปิดได้เลย'}
-          </strong>
+        <span className="inline-player-tag">
+          <span>ตาถัดไป:</span>
+          {nextUpPlayer ? (
+            <>
+              <PlayerAvatar avatar={nextUpPlayer.avatar} size={22} />
+              <strong style={{ color: 'var(--accent-amber)' }}>{nextUpPlayer.name}</strong>
+            </>
+          ) : (
+            <strong>เปิดได้เลย</strong>
+          )}
         </span>
         <span style={{ color: 'var(--text-muted)', fontSize: '0.84rem' }}>
           เหลือ {deck.length} / 52
         </span>
       </div>
 
-      {/* Active Rules Single-Row Swipe Strip */}
       {hasActiveTags ? (
         <div className="pill-scroll" aria-label="กฎที่กำลังมีผล">
           {noPointingRule ? (
-            <span className="rule-chip rule-chip-danger">🚫 ห้ามชี้นิ้ว</span>
+            <span className="rule-chip rule-chip-danger">
+              <Ban size={13} aria-hidden="true" /> ห้ามชี้นิ้ว
+            </span>
           ) : null}
           {queenHolder ? (
-            <span className="rule-chip rule-chip-violet">👸 ห้ามคุยกับ {queenHolder}</span>
+            <span className="rule-chip rule-chip-violet">
+              <Crown size={13} aria-hidden="true" /> ห้ามคุยกับ {queenHolder}
+            </span>
           ) : null}
           {jackHolder ? (
-            <span className="rule-chip rule-chip-amber">🤚 จับหน้า: {jackHolder}</span>
+            <span className="rule-chip rule-chip-amber">
+              <Hand size={13} aria-hidden="true" /> จับหน้า: {jackHolder}
+            </span>
           ) : null}
           {kingsDrawn > 0 ? (
             <span className="rule-chip rule-chip-amber">
@@ -259,7 +285,8 @@ export const OhanaGame: React.FC<OhanaGameProps> = () => {
           ) : null}
           {kingRules.map((kr) => (
             <span key={kr.id} className="rule-chip rule-chip-cyan">
-              👑 {kr.text}
+              <Crown size={13} aria-hidden="true" />
+              {kr.text}
               <button
                 type="button"
                 onClick={() => setKingRules((prev) => prev.filter((item) => item.id !== kr.id))}
@@ -273,7 +300,6 @@ export const OhanaGame: React.FC<OhanaGameProps> = () => {
         </div>
       ) : null}
 
-      {/* Card Stage */}
       <div className="surface-card card-stage">
         <div className="playing-card-scene">
           <button
@@ -284,34 +310,49 @@ export const OhanaGame: React.FC<OhanaGameProps> = () => {
           >
             <div className="card-face card-back">
               <div className="card-back-inner">
-                <span style={{ fontSize: '2.4rem' }} aria-hidden="true">🃏</span>
-                <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.25rem', color: '#ffd166' }}>
-                  OHANA
+                <div className="card-back-crest">
+                  <img
+                    src="/art/brand-logo.jpg"
+                    alt=""
+                    width={66}
+                    height={66}
+                    style={{ inlineSize: '100%', blockSize: '100%', objectFit: 'cover' }}
+                  />
+                </div>
+                <span
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 800,
+                    fontSize: '1.1rem',
+                    letterSpacing: '0.1em',
+                    color: '#ffd166',
+                  }}
+                >
+                  WONG TAEK
                 </span>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>แตะเพื่อจั่ว</span>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  แตะเพื่อจั่วไพ่
+                </span>
               </div>
             </div>
 
             <div className={`card-face card-front ${suitMeta?.isRed ? 'is-red' : ''}`}>
               <div className="card-corner">
                 <span className="card-corner-rank">{currentCard?.rank ?? 'A'}</span>
-                <span className="card-corner-suit">{suitMeta?.symbol ?? '♠'}</span>
+                <SuitSvg suit={currentCard?.suit ?? 'spades'} size={18} />
               </div>
               <div className="card-center-art">
-                <span className="card-center-suit" aria-hidden="true">
-                  {suitMeta?.symbol ?? '♠'}
-                </span>
+                <SuitSvg suit={currentCard?.suit ?? 'spades'} size={58} />
                 {activeRule ? <span className="card-center-tag">{activeRule.badge}</span> : null}
               </div>
               <div className="card-corner bottom" aria-hidden="true">
                 <span className="card-corner-rank">{currentCard?.rank ?? 'A'}</span>
-                <span className="card-corner-suit">{suitMeta?.symbol ?? '♠'}</span>
+                <SuitSvg suit={currentCard?.suit ?? 'spades'} size={18} />
               </div>
             </div>
           </button>
         </div>
 
-        {/* Rule Explanation directly inside same focused view */}
         {currentCard && activeRule ? (
           <div style={{ textAlign: 'center', inlineSize: '100%', display: 'grid', gap: '0.65rem' }}>
             <div>
@@ -337,13 +378,19 @@ export const OhanaGame: React.FC<OhanaGameProps> = () => {
 
             {currentCard.rank === '4' && leftNeighbor ? (
               <div className="rule-chip rule-chip-danger" style={{ justifySelf: 'center' }}>
-                ⬅️ ฝั่งซ้ายโดน: <strong>{leftNeighbor.avatar} {leftNeighbor.name}</strong> {activePunishmentEmoji}
+                <ArrowLeftIcon size={14} aria-hidden="true" />
+                <span>ฝั่งซ้ายโดน:</span>
+                <PlayerAvatar avatar={leftNeighbor.avatar} size={20} />
+                <strong>{leftNeighbor.name}</strong>
               </div>
             ) : null}
 
             {currentCard.rank === '6' && rightNeighbor ? (
               <div className="rule-chip rule-chip-danger" style={{ justifySelf: 'center' }}>
-                ➡️ ฝั่งขวาโดน: <strong>{rightNeighbor.avatar} {rightNeighbor.name}</strong> {activePunishmentEmoji}
+                <ArrowRightIcon size={14} aria-hidden="true" />
+                <span>ฝั่งขวาโดน:</span>
+                <PlayerAvatar avatar={rightNeighbor.avatar} size={20} />
+                <strong>{rightNeighbor.name}</strong>
               </div>
             ) : null}
 
@@ -359,7 +406,9 @@ export const OhanaGame: React.FC<OhanaGameProps> = () => {
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ color: '#67e8f9', fontSize: '0.9rem' }}>⚔️ โจทย์ดวล</strong>
+                  <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#67e8f9', fontSize: '0.9rem' }}>
+                    <Swords size={15} aria-hidden="true" /> โจทย์ดวล
+                  </strong>
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
@@ -373,8 +422,8 @@ export const OhanaGame: React.FC<OhanaGameProps> = () => {
                 </div>
                 <p style={{ margin: 0, fontSize: '0.95rem', fontWeight: 600 }}>{duelPrompt}</p>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                  <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>
-                    ⏱️ {(stopwatchMs / 1000).toFixed(2)} วิ
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-display)', fontWeight: 700 }}>
+                    <Clock size={15} aria-hidden="true" /> {(stopwatchMs / 1000).toFixed(2)} วิ
                   </span>
                   <div style={{ display: 'flex', gap: '0.35rem' }}>
                     <button
@@ -419,7 +468,9 @@ export const OhanaGame: React.FC<OhanaGameProps> = () => {
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ color: '#67e8f9', fontSize: '0.9rem' }}>🧠 หัวข้อมินิเกม</strong>
+                  <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#67e8f9', fontSize: '0.9rem' }}>
+                    <Brain size={15} aria-hidden="true" /> หัวข้อมินิเกม
+                  </strong>
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
@@ -449,7 +500,9 @@ export const OhanaGame: React.FC<OhanaGameProps> = () => {
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong style={{ color: '#e9d5ff', fontSize: '0.9rem' }}>🎭 ท่าทางสุ่มให้</strong>
+                  <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#e9d5ff', fontSize: '0.9rem' }}>
+                    <Sparkles size={15} aria-hidden="true" /> ท่าทางสุ่มให้
+                  </strong>
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
@@ -476,8 +529,8 @@ export const OhanaGame: React.FC<OhanaGameProps> = () => {
                   gap: '0.55rem',
                 }}
               >
-                <strong style={{ color: '#ffd166', fontSize: '0.9rem' }}>
-                  👑 ตั้งกฎเหล็ก (K ใบที่ {kingsDrawn}/4)
+                <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#ffd166', fontSize: '0.9rem' }}>
+                  <Crown size={15} aria-hidden="true" /> ตั้งกฎเหล็ก (K ใบที่ {kingsDrawn}/4)
                 </strong>
                 <form
                   className="field-row"
@@ -522,7 +575,7 @@ export const OhanaGame: React.FC<OhanaGameProps> = () => {
 
         {deck.length > 0 ? (
           <button type="button" className="btn btn-primary btn-lg btn-block" onClick={handleDrawCard}>
-            🃏 จั่วไพ่ ({nextUpPlayer?.name ?? 'ลุย!'})
+            จั่วไพ่ ({nextUpPlayer?.name ?? 'ลุย!'})
           </button>
         ) : (
           <button type="button" className="btn btn-rose btn-lg btn-block" onClick={handleResetDeck}>
@@ -533,14 +586,13 @@ export const OhanaGame: React.FC<OhanaGameProps> = () => {
 
       <PenaltyQuickBar />
 
-      {/* Rules Modal */}
       <NativeDialog
         open={rulesModalOpen}
         onClose={() => {
           setEditingRank(null);
           setRulesModalOpen(false);
         }}
-        title="📖 โพยไพ่โอฮาน่า (แก้ไขได้)"
+        title="โพยไพ่วงแตก (แก้ไขได้)"
         footer={
           <>
             <button
@@ -636,11 +688,10 @@ export const OhanaGame: React.FC<OhanaGameProps> = () => {
         </div>
       </NativeDialog>
 
-      {/* History Modal */}
       <NativeDialog
         open={historyModalOpen}
         onClose={() => setHistoryModalOpen(false)}
-        title={`📜 ไพ่ที่เปิดไปแล้ว (${history.length})`}
+        title={`ไพ่ที่เปิดไปแล้ว (${history.length})`}
       >
         {history.length === 0 ? (
           <p style={{ color: 'var(--text-secondary)', textAlign: 'center' }}>ยังไม่ได้เปิดไพ่เลย</p>
@@ -660,10 +711,19 @@ export const OhanaGame: React.FC<OhanaGameProps> = () => {
                     background: 'var(--bg-surface)',
                   }}
                 >
-                  <strong style={{ color: sm.isRed ? '#f87171' : '#f8fafc', minInlineSize: '2rem' }}>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.2rem',
+                      color: sm.isRed ? '#f87171' : '#f8fafc',
+                      fontWeight: 800,
+                      minInlineSize: '2.4rem',
+                    }}
+                  >
                     {entry.card.rank}
-                    {sm.symbol}
-                  </strong>
+                    <SuitSvg suit={entry.card.suit} size={14} />
+                  </span>
                   <div style={{ fontSize: '0.9rem' }}>
                     <strong>{rules[entry.card.rank].title}</strong>{' '}
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>

@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bomb, Dices, Flame, Play, RotateCcw, Send } from 'lucide-react';
+import { Bomb, Dices, Flame, Play, RotateCcw, Send, Zap } from 'lucide-react';
 import { TIME_BOMB_CATEGORIES } from '../data/timeBombData';
 import { pickRandom } from '../utils/shuffle';
 import { soundEngine } from '../utils/sound';
 import { useParty } from '../context/PartyContext';
+import { PlayerAvatar } from '../components/PartyGraphics';
 import { PenaltyQuickBar } from '../components/PenaltyQuickBar';
 
 interface TimeBombGameProps {
@@ -14,9 +15,9 @@ type BombPhase = 'ready' | 'running' | 'exploded';
 type BombSpeed = 'short' | 'normal' | 'long';
 
 const SPEED_RANGES: Record<BombSpeed, { label: string; minSec: number; maxSec: number }> = {
-  short: { label: '⚡ สั้น (12–25 วิ)', minSec: 12, maxSec: 25 },
-  normal: { label: '💣 ปกติ (20–42 วิ)', minSec: 20, maxSec: 42 },
-  long: { label: '🔥 ยาว (32–60 วิ)', minSec: 32, maxSec: 60 },
+  short: { label: 'สั้น (12–25 วิ)', minSec: 12, maxSec: 25 },
+  normal: { label: 'ปกติ (20–42 วิ)', minSec: 20, maxSec: 42 },
+  long: { label: 'ยาว (32–60 วิ)', minSec: 32, maxSec: 60 },
 };
 
 export const TimeBombGame: React.FC<TimeBombGameProps> = () => {
@@ -98,7 +99,16 @@ export const TimeBombGame: React.FC<TimeBombGameProps> = () => {
   return (
     <div style={{ display: 'grid', gap: '0.85rem' }}>
       <div className="game-header-bar" style={{ marginBlockEnd: 0 }}>
-        <h1 className="game-page-title">💣 ระเบิดเวลา</h1>
+        <div className="game-header-left">
+          <img
+            src="/art/time-bomb.jpg"
+            alt=""
+            width={36}
+            height={36}
+            className="game-header-thumb"
+          />
+          <h1 className="game-page-title">ระเบิดเวลา</h1>
+        </div>
         {phase === 'running' ? (
           <button type="button" className="btn btn-secondary btn-sm" onClick={handleReset}>
             <RotateCcw size={15} aria-hidden="true" /> หยุด
@@ -119,7 +129,7 @@ export const TimeBombGame: React.FC<TimeBombGameProps> = () => {
                 setSpeed(sp);
               }}
             >
-              {SPEED_RANGES[sp].label}
+              <Zap size={13} aria-hidden="true" /> {SPEED_RANGES[sp].label}
             </button>
           ))}
         </div>
@@ -156,7 +166,9 @@ export const TimeBombGame: React.FC<TimeBombGameProps> = () => {
 
         {phase === 'ready' ? (
           <>
-            <div className="bomb-orb" aria-hidden="true">💣</div>
+            <div className="bomb-orb">
+              <img src="/art/time-bomb.jpg" alt="" width={190} height={190} className="bomb-orb-img" />
+            </div>
             <button type="button" className="btn btn-rose btn-lg btn-block" onClick={startBomb}>
               <Play size={19} aria-hidden="true" /> จุดชนวนระเบิด!
             </button>
@@ -165,17 +177,27 @@ export const TimeBombGame: React.FC<TimeBombGameProps> = () => {
 
         {phase === 'running' ? (
           <>
-            <div className="bomb-orb is-ticking" aria-hidden="true">💣</div>
-            <span className="rule-chip rule-chip-danger">
-              {currentHolder ? `${currentHolder.avatar} ${currentHolder.name}` : 'ถืออยู่'} · ส่งแล้ว {passes}
+            <div className="bomb-orb is-ticking">
+              <img src="/art/time-bomb.jpg" alt="" width={190} height={190} className="bomb-orb-img" />
+            </div>
+            <span className="rule-chip rule-chip-danger" style={{ paddingInlineStart: '0.35rem' }}>
+              {currentHolder ? (
+                <>
+                  <PlayerAvatar avatar={currentHolder.avatar} size={20} />
+                  <span>{currentHolder.name}</span>
+                </>
+              ) : (
+                <span>ถืออยู่</span>
+              )}
+              <span>· ส่งแล้ว {passes}</span>
             </span>
             <button
               type="button"
               className="btn btn-primary btn-lg btn-block"
-              style={{ minBlockSize: '3.9rem', fontSize: '1.2rem' }}
+              style={{ minBlockSize: '3.9rem', fontSize: '1.18rem' }}
               onClick={handlePass}
             >
-              <Send size={20} aria-hidden="true" /> ตอบแล้ว! ส่งต่อ 👉
+              <Send size={20} aria-hidden="true" /> ตอบแล้ว! ส่งต่อ
             </button>
           </>
         ) : null}
@@ -186,17 +208,17 @@ export const TimeBombGame: React.FC<TimeBombGameProps> = () => {
               className="bomb-orb"
               style={{
                 borderColor: 'var(--accent-rose)',
-                background: 'radial-gradient(circle, rgba(255,59,127,0.4), #220b15)',
+                background: 'radial-gradient(circle, rgba(255,59,127,0.45), #220b15)',
+                color: '#ff6b9d',
               }}
-              aria-hidden="true"
             >
-              💥
+              <Flame size={76} aria-hidden="true" />
             </div>
             <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.85rem', color: '#ff6b9d' }}>
               ตู้มมม! ระเบิดคามือ!
             </h3>
             <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
-              {currentHolder ? `${currentHolder.avatar} ${currentHolder.name} ` : ''}รอดไป {passes} คำ
+              {currentHolder ? `${currentHolder.name} ` : ''}รอดไป {passes} คำ
             </p>
             <div className="action-stack two-col">
               <button

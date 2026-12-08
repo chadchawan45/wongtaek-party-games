@@ -1,5 +1,7 @@
 import React from 'react';
+import { Ban } from 'lucide-react';
 import { PUNISHMENT_PRESETS, useParty } from '../context/PartyContext';
+import { PunishmentIcon } from './PartyGraphics';
 import { NativeDialog } from './NativeDialog';
 import { soundEngine } from '../utils/sound';
 
@@ -21,18 +23,18 @@ export const PunishmentModal: React.FC<PunishmentModalProps> = ({ open, onClose 
     <NativeDialog
       open={open}
       onClose={onClose}
-      title="⚖️ ตั้งค่าบทลงโทษ & กฎประจำวง"
+      title="ตั้งค่าบทลงโทษ & กฎประจำวง"
       footer={
         <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
-          บันทึกและลุยต่อ!
+          บันทึกและลุยต่อ
         </button>
       }
     >
-      <p style={{ marginTop: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-        ตกลงบทลงโทษของวงให้เรียบร้อยก่อนเริ่มเกม จะสายดื่ม น้ำเปล่า หรือทาแป้งสไตล์โอฮาน่าก็เลือกได้หมด!
+      <p style={{ marginTop: 0, color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+        เลือกบทลงโทษของวงให้เรียบร้อย จะสายดื่ม น้ำเปล่า หรือทาแป้งหน้าขาวก็ปรับได้ตลอด
       </p>
 
-      <div style={{ display: 'grid', gap: '0.55rem', marginBlockEnd: '1rem' }}>
+      <div style={{ display: 'grid', gap: '0.5rem', marginBlockEnd: '1rem' }}>
         {PUNISHMENT_PRESETS.map((item) => {
           const isSelected = punishment.preset === item.id;
           return (
@@ -46,9 +48,9 @@ export const PunishmentModal: React.FC<PunishmentModalProps> = ({ open, onClose 
               aria-pressed={isSelected}
               style={{
                 display: 'flex',
-                alignItems: 'flex-start',
+                alignItems: 'center',
                 gap: '0.75rem',
-                padding: '0.8rem 0.95rem',
+                padding: '0.75rem 0.9rem',
                 borderRadius: 'var(--radius-md)',
                 border: isSelected
                   ? '2px solid var(--accent-amber)'
@@ -57,22 +59,25 @@ export const PunishmentModal: React.FC<PunishmentModalProps> = ({ open, onClose 
                 textAlign: 'start',
               }}
             >
-              <span style={{ fontSize: '1.5rem', lineHeight: 1.1 }} aria-hidden="true">
-                {item.emoji}
+              <span
+                className="vector-avatar"
+                style={{
+                  inlineSize: '2.25rem',
+                  blockSize: '2.25rem',
+                  background: isSelected
+                    ? 'linear-gradient(135deg, #ffb703, #f48c06)'
+                    : 'rgba(255,255,255,0.08)',
+                  color: isSelected ? '#160d00' : 'var(--text-primary)',
+                }}
+              >
+                <PunishmentIcon preset={item.id} size={18} />
               </span>
               <div>
-                <div
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 700,
-                    fontSize: '1rem',
-                    color: 'var(--text-primary)',
-                  }}
-                >
+                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.98rem' }}>
                   {item.label}
                 </div>
-                <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-                  {item.description}
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                  {item.shortAction}
                 </div>
               </div>
             </button>
@@ -92,7 +97,7 @@ export const PunishmentModal: React.FC<PunishmentModalProps> = ({ open, onClose 
             id="custom-punishment-input"
             type="text"
             className="text-input"
-            placeholder="เช่น กินมะนาว 1 ซีก / ป้ายลิปสติก / ดื่มโซดา 1 แก้ว..."
+            placeholder="เช่น กินมะนาว 1 ซีก / ป้ายลิปสติก / ดื่มโซดา..."
             value={punishment.customText}
             onChange={(e) => setCustomPunishmentText(e.target.value)}
           />
@@ -101,7 +106,7 @@ export const PunishmentModal: React.FC<PunishmentModalProps> = ({ open, onClose 
 
       <div
         style={{
-          padding: '0.85rem 1rem',
+          padding: '0.8rem 0.9rem',
           borderRadius: 'var(--radius-md)',
           background: noPointingRule ? 'var(--accent-rose-soft)' : 'var(--bg-surface)',
           border: noPointingRule
@@ -113,12 +118,15 @@ export const PunishmentModal: React.FC<PunishmentModalProps> = ({ open, onClose 
           gap: '0.75rem',
         }}
       >
-        <div>
-          <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>
-            🚫 กฎเสริมยอดฮิต: ห้ามชี้นิ้วตลอดเกม
-          </div>
-          <div style={{ fontSize: '0.83rem', color: 'var(--text-secondary)' }}>
-            ใครเผลอชี้นิ้วใส่เพื่อน ให้โดนทำโทษทันที (ใช้ศอกหรือพยักหน้าแทน!)
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <Ban size={18} color="#ff7ab0" aria-hidden="true" />
+          <div>
+            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.95rem' }}>
+              กฎเสริม: ห้ามชี้นิ้วตลอดเกม
+            </div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              ใครเผลอชี้นิ้วใส่เพื่อน โดนทำโทษทันที
+            </div>
           </div>
         </div>
         <button
@@ -130,7 +138,7 @@ export const PunishmentModal: React.FC<PunishmentModalProps> = ({ open, onClose 
             toggleNoPointingRule();
           }}
         >
-          {noPointingRule ? 'เปิดอยู่' : 'ปิดอยู่'}
+          {noPointingRule ? 'เปิด' : 'ปิด'}
         </button>
       </div>
     </NativeDialog>

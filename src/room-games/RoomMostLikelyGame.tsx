@@ -1,7 +1,8 @@
 import React from 'react';
-import { ArrowLeft, ChevronRight, Eye, Vote } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Crown, Eye, Vote } from 'lucide-react';
 import { LIKELY_CATEGORIES } from '../data/mostLikelyData';
 import { useRoom } from '../context/RoomContext';
+import { PlayerAvatar } from '../components/PartyGraphics';
 import { RoomPenaltyBar } from './RoomPenaltyBar';
 
 export const RoomMostLikelyGame: React.FC = () => {
@@ -36,7 +37,14 @@ export const RoomMostLikelyGame: React.FC = () => {
               <ArrowLeft size={16} aria-hidden="true" />
             </button>
           ) : null}
-          <h1 className="game-page-title">👉 ใครมีแนวโน้มสุด</h1>
+          <img
+            src="/art/most-likely.jpg"
+            alt=""
+            width={34}
+            height={34}
+            className="game-header-thumb"
+          />
+          <h1 className="game-page-title">ใครมีแนวโน้มสุด</h1>
         </div>
         <span className="rule-chip rule-chip-amber">
           <Vote size={14} aria-hidden="true" /> {totalVotes}/{connectedCount}
@@ -53,7 +61,7 @@ export const RoomMostLikelyGame: React.FC = () => {
             aria-pressed={ml.category === cat.id}
             onClick={() => sendAction({ type: 'likely_set_category', category: cat.id })}
           >
-            {cat.emoji} {cat.label}
+            {cat.label}
           </button>
         ))}
       </div>
@@ -67,8 +75,15 @@ export const RoomMostLikelyGame: React.FC = () => {
 
         {!ml.revealed ? (
           <>
-            <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
-              {myVoteTarget ? '✅ โหวตแล้ว (เปลี่ยนใจจิ้มใหม่ได้)' : '👇 แตะโหวตชื่อเพื่อนเลย:'}
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+              {myVoteTarget ? (
+                <>
+                  <Check size={15} color="#34d399" aria-hidden="true" />
+                  <span>โหวตแล้ว (เปลี่ยนใจจิ้มใหม่ได้)</span>
+                </>
+              ) : (
+                <span>แตะโหวตชื่อเพื่อนที่คุณคิดว่าตรงที่สุด</span>
+              )}
             </div>
             <div
               style={{
@@ -88,7 +103,7 @@ export const RoomMostLikelyGame: React.FC = () => {
                     aria-pressed={picked}
                     onClick={() => sendAction({ type: 'likely_vote', targetMemberId: m.id })}
                   >
-                    <span aria-hidden="true">{m.avatar}</span>
+                    <PlayerAvatar avatar={m.avatar} size={22} />
                     <span>{m.name}</span>
                   </button>
                 );
@@ -122,11 +137,12 @@ export const RoomMostLikelyGame: React.FC = () => {
                       : '1px solid var(--border-subtle)',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBlockEnd: '0.3rem' }}>
-                    <strong>
-                      {isWinner ? '👑 ' : ''}
-                      {member.avatar} {member.name}
-                    </strong>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBlockEnd: '0.35rem' }}>
+                    <span className="inline-player-tag">
+                      {isWinner ? <Crown size={15} color="#ffd166" aria-hidden="true" /> : null}
+                      <PlayerAvatar avatar={member.avatar} size={22} />
+                      <strong>{member.name}</strong>
+                    </span>
                     <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>
                       {count} โหวต ({pct}%)
                     </span>
@@ -149,7 +165,7 @@ export const RoomMostLikelyGame: React.FC = () => {
                   </div>
                   {voters.length > 0 ? (
                     <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBlockStart: '0.25rem' }}>
-                      {voters.map((v) => `${v.avatar}${v.name}`).join(', ')}
+                      โหวตโดย: {voters.map((v) => v.name).join(', ')}
                     </div>
                   ) : null}
                 </div>

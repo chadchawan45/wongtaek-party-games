@@ -1,10 +1,10 @@
 import type { SpyfallLocation, SpyfallPackId } from '../types/party';
 
 export const SPYFALL_PACKS: { id: SpyfallPackId; label: string; emoji: string }[] = [
-  { id: 'all', label: 'รวมทุกสถานที่ (32 แห่ง)', emoji: '🌍' },
-  { id: 'thai', label: 'สไตล์ไทยสุดฮา', emoji: '🇹🇭' },
-  { id: 'party', label: 'สายปาร์ตี้ & ท่องเที่ยว', emoji: '🍻' },
-  { id: 'daily', label: 'ชีวิตประจำวัน & คลาสสิก', emoji: '🏙️' },
+  { id: 'all', label: 'รวมทุกสถานที่ (32 แห่ง)', emoji: '' },
+  { id: 'thai', label: 'สไตล์ไทยสุดฮา', emoji: '' },
+  { id: 'party', label: 'สายปาร์ตี้ & ท่องเที่ยว', emoji: '' },
+  { id: 'daily', label: 'ชีวิตประจำวัน & คลาสสิก', emoji: '' },
 ];
 
 export const SPYFALL_LOCATIONS: SpyfallLocation[] = [

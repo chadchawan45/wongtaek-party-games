@@ -1,14 +1,32 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Check, Dices, Flame, Plus, Shuffle, Skull } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  Dices,
+  Flame,
+  MessageCircleQuestion,
+  Plus,
+  Shuffle,
+  Skull,
+  Snowflake,
+  Wine,
+} from 'lucide-react';
 import { HEAT_LEVEL_META } from '../data/truthOrDareData';
 import type { HeatLevel } from '../types/party';
 import { useRoom } from '../context/RoomContext';
+import { PlayerAvatar } from '../components/PartyGraphics';
 import { soundEngine } from '../utils/sound';
 import { NativeDialog } from '../components/NativeDialog';
 import { RoomPenaltyBar } from './RoomPenaltyBar';
 
+const HeatIcon: React.FC<{ level: HeatLevel; size?: number }> = ({ level, size = 14 }) => {
+  if (level === 'chill') return <Snowflake size={size} aria-hidden="true" />;
+  if (level === 'party') return <Wine size={size} aria-hidden="true" />;
+  return <Flame size={size} aria-hidden="true" />;
+};
+
 export const RoomTruthOrDareGame: React.FC = () => {
-  const { room, memberId, isHost, sendAction, activePunishmentEmoji } = useRoom();
+  const { room, memberId, isHost, sendAction } = useRoom();
 
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [newType, setNewType] = useState<'truth' | 'dare'>('dare');
@@ -49,7 +67,14 @@ export const RoomTruthOrDareGame: React.FC = () => {
               <ArrowLeft size={16} aria-hidden="true" />
             </button>
           ) : null}
-          <h1 className="game-page-title">🔥 กล้าหรือท้า</h1>
+          <img
+            src="/art/truth-dare.jpg"
+            alt=""
+            width={34}
+            height={34}
+            className="game-header-thumb"
+          />
+          <h1 className="game-page-title">กล้าหรือท้า</h1>
         </div>
         <div className="nav-controls">
           {isHost ? (
@@ -94,7 +119,7 @@ export const RoomTruthOrDareGame: React.FC = () => {
               aria-pressed={active}
               onClick={() => sendAction({ type: 'tod_toggle_level', level: lvl })}
             >
-              {meta.emoji} {meta.label}
+              <HeatIcon level={lvl} /> {meta.label}
             </button>
           );
         })}
@@ -111,15 +136,21 @@ export const RoomTruthOrDareGame: React.FC = () => {
       >
         {tod.lastOutcome ? (
           <span className={`rule-chip ${tod.lastOutcome.accepted ? 'rule-chip-cyan' : 'rule-chip-danger'}`}>
-            {tod.lastOutcome.playerName} {tod.lastOutcome.accepted ? 'ทำสำเร็จ ✅' : `โดนโทษ ${activePunishmentEmoji}`}
+            {tod.lastOutcome.accepted ? <Check size={13} /> : <Skull size={13} />}
+            <span>
+              {tod.lastOutcome.playerName} {tod.lastOutcome.accepted ? 'ทำสำเร็จ' : 'รับบทลงโทษ'}
+            </span>
           </span>
         ) : null}
 
         {targetMember ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <span className="rule-chip rule-chip-amber" style={{ fontSize: '0.96rem' }}>
-              {targetMember.avatar} {targetMember.name}
-              {isMyTurn ? ' (ตาคุณ!)' : ''}
+            <span className="rule-chip rule-chip-amber" style={{ fontSize: '0.96rem', paddingInlineStart: '0.35rem' }}>
+              <PlayerAvatar avatar={targetMember.avatar} size={22} />
+              <span>
+                {targetMember.name}
+                {isMyTurn ? ' (ตาคุณ!)' : ''}
+              </span>
             </span>
             {isHost ? (
               <button
@@ -147,7 +178,7 @@ export const RoomTruthOrDareGame: React.FC = () => {
                     className="btn btn-cyan btn-lg"
                     onClick={() => sendAction({ type: 'tod_choose', choice: 'truth' })}
                   >
-                    💬 กล้า (Truth)
+                    <MessageCircleQuestion size={19} aria-hidden="true" /> กล้า (Truth)
                   </button>
                   <button
                     type="button"
@@ -162,7 +193,7 @@ export const RoomTruthOrDareGame: React.FC = () => {
                   className="btn btn-secondary btn-block"
                   onClick={() => sendAction({ type: 'tod_choose', choice: 'random' })}
                 >
-                  🎲 สุ่มให้เลย
+                  <Dices size={17} aria-hidden="true" /> สุ่มให้เลย
                 </button>
               </>
             ) : null}
@@ -174,8 +205,14 @@ export const RoomTruthOrDareGame: React.FC = () => {
                 tod.activePrompt.type === 'truth' ? 'rule-chip-cyan' : 'rule-chip-danger'
               }`}
             >
-              {tod.activePrompt.type === 'truth' ? '💬 กล้า' : '🔥 ท้า'} ·{' '}
-              {HEAT_LEVEL_META[tod.activePrompt.level].emoji}
+              {tod.activePrompt.type === 'truth' ? (
+                <MessageCircleQuestion size={14} aria-hidden="true" />
+              ) : (
+                <Flame size={14} aria-hidden="true" />
+              )}
+              <span>{tod.activePrompt.type === 'truth' ? 'กล้า (TRUTH)' : 'ท้า (DARE)'}</span>
+              <span>·</span>
+              <HeatIcon level={tod.activePrompt.level} size={13} />
             </span>
 
             <p className="prompt-text">{tod.activePrompt.text}</p>
@@ -194,7 +231,7 @@ export const RoomTruthOrDareGame: React.FC = () => {
                   className="btn btn-rose btn-lg"
                   onClick={() => sendAction({ type: 'tod_complete', accepted: false })}
                 >
-                  <Skull size={19} aria-hidden="true" /> ไม่กล้า ({activePunishmentEmoji})
+                  <Skull size={19} aria-hidden="true" /> ไม่กล้า รับโทษ
                 </button>
               </div>
             ) : null}
@@ -207,7 +244,7 @@ export const RoomTruthOrDareGame: React.FC = () => {
       <NativeDialog
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
-        title="✨ แอบยัดโจทย์ลงกอง"
+        title="แอบยัดโจทย์ลงกอง"
       >
         <form onSubmit={handleSaveCustom} style={{ display: 'grid', gap: '0.85rem' }}>
           <div className="pill-group">
@@ -217,7 +254,7 @@ export const RoomTruthOrDareGame: React.FC = () => {
               aria-pressed={newType === 'truth'}
               onClick={() => setNewType('truth')}
             >
-              💬 กล้า
+              <MessageCircleQuestion size={14} aria-hidden="true" /> กล้า
             </button>
             <button
               type="button"
@@ -225,7 +262,7 @@ export const RoomTruthOrDareGame: React.FC = () => {
               aria-pressed={newType === 'dare'}
               onClick={() => setNewType('dare')}
             >
-              🔥 ท้า
+              <Flame size={14} aria-hidden="true" /> ท้า
             </button>
           </div>
           <div className="pill-group">
@@ -237,7 +274,7 @@ export const RoomTruthOrDareGame: React.FC = () => {
                 aria-pressed={newLevel === lvl}
                 onClick={() => setNewLevel(lvl)}
               >
-                {HEAT_LEVEL_META[lvl].emoji} {HEAT_LEVEL_META[lvl].label}
+                <HeatIcon level={lvl} /> {HEAT_LEVEL_META[lvl].label}
               </button>
             ))}
           </div>

@@ -8,6 +8,7 @@ import type { GameId } from './types/party';
 import { GameHub } from './components/GameHub';
 import { PlayersModal } from './components/PlayersModal';
 import { PunishmentModal } from './components/PunishmentModal';
+import { PunishmentIcon } from './components/PartyGraphics';
 import { RoomGate } from './components/RoomGate';
 import { RoomShell } from './components/RoomShell';
 import { OhanaGame } from './games/OhanaGame';
@@ -29,7 +30,7 @@ function readRoomCodeFromUrl(): string {
 }
 
 const PartyAppShell: React.FC = () => {
-  const { soundEnabled, toggleSound, activePunishmentEmoji, players } = useParty();
+  const { soundEnabled, toggleSound, punishment, players } = useParty();
   const { room } = useRoom();
 
   const [initialUrlCode] = useState<string>(() => readRoomCodeFromUrl());
@@ -86,10 +87,17 @@ const PartyAppShell: React.FC = () => {
               }}
               aria-label="WONG TAEK วงแตก"
             >
-              <span className="brand-badge" aria-hidden="true">
-                🍻
+              <img
+                src="/art/brand-logo.jpg"
+                alt=""
+                width={38}
+                height={38}
+                className="brand-logo-img"
+              />
+              <span className="brand-wordmark">
+                <span className="brand-title">วงแตก</span>
+                <span className="brand-sub">WONG TAEK</span>
               </span>
-              <span className="brand-title">วงแตก</span>
             </button>
           )}
 
@@ -106,7 +114,7 @@ const PartyAppShell: React.FC = () => {
                   aria-label="ตั้งค่าบทลงโทษ"
                   title="ตั้งค่าบทลงโทษ"
                 >
-                  <span aria-hidden="true">{activePunishmentEmoji}</span>
+                  <PunishmentIcon preset={punishment.preset} size={16} />
                 </button>
                 <button
                   type="button"

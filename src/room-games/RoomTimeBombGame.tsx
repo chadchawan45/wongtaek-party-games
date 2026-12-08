@@ -1,13 +1,14 @@
 import React from 'react';
-import { ArrowLeft, Bomb, Dices, Flame, Play, RotateCcw, Send } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Bomb, Dices, Flame, Play, RotateCcw, Send, Zap } from 'lucide-react';
 import type { BombSpeed } from '../types/room';
 import { useRoom } from '../context/RoomContext';
+import { PlayerAvatar } from '../components/PartyGraphics';
 import { RoomPenaltyBar } from './RoomPenaltyBar';
 
 const SPEED_LABELS: Record<BombSpeed, string> = {
-  short: '⚡ สั้น (12–24 วิ)',
-  normal: '💣 ปกติ (20–40 วิ)',
-  long: '🔥 ยาว (32–58 วิ)',
+  short: 'สั้น (12–24 วิ)',
+  normal: 'ปกติ (20–40 วิ)',
+  long: 'ยาว (32–58 วิ)',
 };
 
 export const RoomTimeBombGame: React.FC = () => {
@@ -33,7 +34,14 @@ export const RoomTimeBombGame: React.FC = () => {
               <ArrowLeft size={16} aria-hidden="true" />
             </button>
           ) : null}
-          <h1 className="game-page-title">💣 ระเบิดเวลา</h1>
+          <img
+            src="/art/time-bomb.jpg"
+            alt=""
+            width={34}
+            height={34}
+            className="game-header-thumb"
+          />
+          <h1 className="game-page-title">ระเบิดเวลา</h1>
         </div>
         {isHost && tb.phase === 'running' ? (
           <button
@@ -57,7 +65,7 @@ export const RoomTimeBombGame: React.FC = () => {
               aria-pressed={tb.speed === sp}
               onClick={() => sendAction({ type: 'bomb_set_speed', speed: sp })}
             >
-              {SPEED_LABELS[sp]}
+              <Zap size={13} aria-hidden="true" /> {SPEED_LABELS[sp]}
             </button>
           ))}
         </div>
@@ -94,7 +102,9 @@ export const RoomTimeBombGame: React.FC = () => {
 
         {tb.phase === 'ready' ? (
           <>
-            <div className="bomb-orb" aria-hidden="true">💣</div>
+            <div className="bomb-orb">
+              <img src="/art/time-bomb.jpg" alt="" width={190} height={190} className="bomb-orb-img" />
+            </div>
             {isHost ? (
               <button
                 type="button"
@@ -104,30 +114,35 @@ export const RoomTimeBombGame: React.FC = () => {
                 <Play size={19} aria-hidden="true" /> จุดชนวนระเบิด!
               </button>
             ) : (
-              <span className="rule-chip rule-chip-amber">⏳ รอหัวห้องจุดชนวน...</span>
+              <span className="rule-chip rule-chip-amber">รอหัวห้องจุดชนวน...</span>
             )}
           </>
         ) : null}
 
         {tb.phase === 'running' ? (
           <>
-            <div className={`bomb-orb ${iHoldBomb ? 'is-ticking' : ''}`} aria-hidden="true">💣</div>
+            <div className={`bomb-orb ${iHoldBomb ? 'is-ticking' : ''}`}>
+              <img src="/art/time-bomb.jpg" alt="" width={190} height={190} className="bomb-orb-img" />
+            </div>
             {iHoldBomb ? (
               <>
-                <span className="rule-chip rule-chip-danger">🚨 ระเบิดอยู่ที่คุณ! รีบตอบแล้วโยนต่อ!</span>
+                <span className="rule-chip rule-chip-danger">
+                  <AlertTriangle size={14} aria-hidden="true" /> ระเบิดอยู่ที่คุณ! รีบตอบแล้วโยนต่อ!
+                </span>
                 <button
                   type="button"
                   className="btn btn-primary btn-lg btn-block"
-                  style={{ minBlockSize: '4rem', fontSize: '1.22rem' }}
+                  style={{ minBlockSize: '4rem', fontSize: '1.2rem' }}
                   onClick={() => sendAction({ type: 'bomb_pass' })}
                 >
-                  <Send size={21} aria-hidden="true" /> ตอบแล้ว! โยนต่อ 👉
+                  <Send size={21} aria-hidden="true" /> ตอบแล้ว! โยนต่อ
                 </button>
               </>
             ) : (
               <>
-                <span className="rule-chip rule-chip-amber">
-                  🔥 อยู่ที่ {holder?.avatar} {holder?.name} · โยนแล้ว {tb.passes}
+                <span className="rule-chip rule-chip-amber" style={{ paddingInlineStart: '0.35rem' }}>
+                  {holder ? <PlayerAvatar avatar={holder.avatar} size={20} /> : null}
+                  <span>อยู่ที่ {holder?.name ?? ''} · โยนแล้ว {tb.passes}</span>
                 </span>
                 {isHost ? (
                   <button
@@ -149,14 +164,14 @@ export const RoomTimeBombGame: React.FC = () => {
               className="bomb-orb"
               style={{
                 borderColor: 'var(--accent-rose)',
-                background: 'radial-gradient(circle, rgba(255,59,127,0.42), #220b15)',
+                background: 'radial-gradient(circle, rgba(255,59,127,0.45), #220b15)',
+                color: '#ff6b9d',
               }}
-              aria-hidden="true"
             >
-              💥
+              <Flame size={76} aria-hidden="true" />
             </div>
             <h3 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.75rem', color: '#ff6b9d' }}>
-              ตู้ม! ระเบิดคามือ {explodedVictim?.avatar} {explodedVictim?.name}!
+              ตู้ม! ระเบิดคามือ {explodedVictim?.name}!
             </h3>
             {isHost ? (
               <div className="action-stack two-col">

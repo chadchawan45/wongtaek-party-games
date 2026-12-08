@@ -1,11 +1,11 @@
 import type { NeverCategory, NeverPrompt } from '../types/party';
 
 export const NEVER_CATEGORIES: { id: NeverCategory; label: string; emoji: string }[] = [
-  { id: 'all', label: 'ทั้งหมด', emoji: '🎲' },
-  { id: 'drinking', label: 'สายวงเหล้า', emoji: '🍻' },
-  { id: 'love', label: 'ความรัก & แฟนเก่า', emoji: '💔' },
-  { id: 'chaos', label: 'วีรกรรมสุดพัง', emoji: '😂' },
-  { id: 'spicy', label: 'แซ่บ 18+', emoji: '🔥' },
+  { id: 'all', label: 'ทั้งหมด', emoji: '' },
+  { id: 'drinking', label: 'สายวงเหล้า', emoji: '' },
+  { id: 'love', label: 'ความรัก & แฟนเก่า', emoji: '' },
+  { id: 'chaos', label: 'วีรกรรมสุดพัง', emoji: '' },
+  { id: 'spicy', label: 'แซ่บ 18+', emoji: '' },
 ];
 
 export const DEFAULT_NEVER_PROMPTS: NeverPrompt[] = [

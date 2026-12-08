@@ -371,7 +371,7 @@ export class RoomEngine {
       const host: RoomMember = {
         id: createId('m'),
         name,
-        avatar: msg.avatar || '😎',
+        avatar: msg.avatar || 'crown',
         penalties: 0,
         connected: true,
       };
@@ -402,7 +402,7 @@ export class RoomEngine {
       const member: RoomMember = {
         id: createId('m'),
         name,
-        avatar: msg.avatar || '🦊',
+        avatar: msg.avatar || 'cat',
         penalties: 0,
         connected: true,
       };
@@ -640,7 +640,7 @@ export class RoomEngine {
       case 'spyfall_start': {
         if (!isHost) return;
         if (room.state.members.length < 3) {
-          this.send(ws, { type: 'error', message: 'สปายฟอลต้องมีผู้เล่นในห้องอย่างน้อย 3 คน' });
+          this.send(ws, { type: 'error', message: 'สายลับในวงต้องมีผู้เล่นในห้องอย่างน้อย 3 คน' });
           return;
         }
         const pool =
@@ -673,7 +673,7 @@ export class RoomEngine {
         const starter = pickRandom(room.state.members);
         room.state.spyfall.phase = 'play';
         room.state.spyfall.roundSeq = nextRoundSeq;
-        room.state.spyfall.firstQuestionerName = `${starter.avatar} ${starter.name}`;
+        room.state.spyfall.firstQuestionerName = starter.name;
         room.state.spyfall.endsAt = Date.now() + room.state.spyfall.durationMinutes * 60 * 1000;
         room.state.spyfall.pausedRemainingSec = null;
         room.state.spyfall.reveal = null;
@@ -1206,7 +1206,7 @@ export class RoomEngine {
     if (mode === 'players') {
       return room.state.members.map((m, idx) => ({
         id: m.id,
-        label: `${m.avatar} ${m.name}`,
+        label: m.name,
         color: WHEEL_COLORS[idx % WHEEL_COLORS.length],
       }));
     }

@@ -1,7 +1,8 @@
 import React, { useId, useState } from 'react';
-import { Crown, DoorOpen, Loader2, Smartphone } from 'lucide-react';
+import { AlertCircle, Crown, DoorOpen, Loader2, Smartphone } from 'lucide-react';
 import { PLAYER_AVATARS } from '../context/PartyContext';
 import { useRoom } from '../context/RoomContext';
+import { PlayerAvatar } from './PartyGraphics';
 import { soundEngine } from '../utils/sound';
 
 interface RoomGateProps {
@@ -37,9 +38,18 @@ export const RoomGate: React.FC<RoomGateProps> = ({ initialRoomCode = '' }) => {
 
   return (
     <div style={{ display: 'grid', gap: '0.9rem' }}>
-      <div>
-        <h1 className="game-page-title">📱 ห้องเล่นหลายเครื่อง</h1>
-        <p className="game-page-sub">ใส่เลขห้อง 4 หลัก หรือสร้างห้องให้เพื่อนเข้าพร้อมกัน</p>
+      <div className="game-header-left">
+        <img
+          src="/art/multi-room.jpg"
+          alt=""
+          width={42}
+          height={42}
+          className="game-header-thumb"
+        />
+        <div>
+          <h1 className="game-page-title">ห้องเล่นหลายเครื่อง</h1>
+          <p className="game-page-sub">ใส่เลขห้อง 4 หลัก หรือสร้างห้องให้เพื่อนเข้าพร้อมกัน</p>
+        </div>
       </div>
 
       <div className="surface-card" style={{ display: 'grid', gap: '1rem' }}>
@@ -91,7 +101,8 @@ export const RoomGate: React.FC<RoomGateProps> = ({ initialRoomCode = '' }) => {
               padding: '0.6rem 0.85rem',
             }}
           >
-            ❌ {errorMessage}
+            <AlertCircle size={16} aria-hidden="true" />
+            <span>{errorMessage}</span>
           </div>
         ) : null}
 
@@ -122,10 +133,8 @@ export const RoomGate: React.FC<RoomGateProps> = ({ initialRoomCode = '' }) => {
                 }}
               />
               <div className="field-error-msg">
-                <span role="img" aria-label="ผิดพลาด">
-                  ❌
-                </span>{' '}
-                กรุณากรอกเลขห้องให้ครบ 4 หลัก
+                <AlertCircle size={14} aria-hidden="true" />
+                <span>กรุณากรอกเลขห้องให้ครบ 4 หลัก</span>
               </div>
             </div>
           ) : null}
@@ -149,31 +158,40 @@ export const RoomGate: React.FC<RoomGateProps> = ({ initialRoomCode = '' }) => {
               }}
             />
             <div className="field-error-msg">
-              <span role="img" aria-label="ผิดพลาด">
-                ❌
-              </span>{' '}
-              กรุณาพิมพ์ชื่อเล่น
+              <AlertCircle size={14} aria-hidden="true" />
+              <span>กรุณาพิมพ์ชื่อเล่น</span>
             </div>
           </div>
 
           <div>
-            <div style={{ fontWeight: 600, fontSize: '0.86rem', color: 'var(--text-secondary)', marginBlockEnd: '0.4rem' }}>
-              ไอคอนประจำตัว: {avatar}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                fontWeight: 600,
+                fontSize: '0.86rem',
+                color: 'var(--text-secondary)',
+                marginBlockEnd: '0.45rem',
+              }}
+            >
+              <span>สัญลักษณ์ประจำตัว:</span>
+              <PlayerAvatar avatar={avatar} size={22} />
             </div>
             <div className="pill-scroll" role="group" aria-label="เลือกไอคอนผู้เล่น">
-              {PLAYER_AVATARS.map((emoji) => (
+              {PLAYER_AVATARS.map((id) => (
                 <button
-                  key={emoji}
+                  key={id}
                   type="button"
-                  className={`filter-pill ${avatar === emoji ? 'is-active' : ''}`}
-                  aria-pressed={avatar === emoji}
-                  style={{ minBlockSize: '2.35rem', paddingInline: '0.65rem' }}
+                  className={`avatar-pick-btn ${avatar === id ? 'is-active' : ''}`}
+                  aria-pressed={avatar === id}
+                  aria-label={`เลือกไอคอน ${id}`}
                   onClick={() => {
                     soundEngine.playTap();
-                    setAvatar(emoji);
+                    setAvatar(id);
                   }}
                 >
-                  {emoji}
+                  <PlayerAvatar avatar={id} size={30} />
                 </button>
               ))}
             </div>

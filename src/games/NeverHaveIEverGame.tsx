@@ -4,7 +4,6 @@ import { DEFAULT_NEVER_PROMPTS, NEVER_CATEGORIES } from '../data/neverHaveIEverD
 import type { NeverCategory, NeverPrompt } from '../types/party';
 import { createId, shuffleArray } from '../utils/shuffle';
 import { soundEngine } from '../utils/sound';
-import { useParty } from '../context/PartyContext';
 import { NativeDialog } from '../components/NativeDialog';
 import { PenaltyQuickBar } from '../components/PenaltyQuickBar';
 
@@ -25,8 +24,6 @@ function loadCustomNever(): NeverPrompt[] {
 }
 
 export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
-  const { activePunishmentEmoji } = useParty();
-
   const [category, setCategory] = useState<NeverCategory>('all');
   const [customPrompts, setCustomPrompts] = useState<NeverPrompt[]>(() => loadCustomNever());
   const [deck, setDeck] = useState<NeverPrompt[]>(() =>
@@ -94,7 +91,16 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
   return (
     <div style={{ display: 'grid', gap: '0.85rem' }}>
       <div className="game-header-bar" style={{ marginBlockEnd: 0 }}>
-        <h1 className="game-page-title">🙊 ไม่เคย...เลย</h1>
+        <div className="game-header-left">
+          <img
+            src="/art/never-ever.jpg"
+            alt=""
+            width={36}
+            height={36}
+            className="game-header-thumb"
+          />
+          <h1 className="game-page-title">ไม่เคย...เลย</h1>
+        </div>
         <div className="nav-controls">
           <button
             type="button"
@@ -127,7 +133,7 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
             aria-pressed={category === cat.id}
             onClick={() => handleChangeCategory(cat.id)}
           >
-            {cat.emoji} {cat.label}
+            {cat.label}
           </button>
         ))}
       </div>
@@ -140,7 +146,7 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
         <p className="prompt-text">{activeCard?.text ?? 'พร้อมเริ่ม!'}</p>
 
         <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-          ใครที่ <strong>เคยทำ</strong> รับบทลงโทษเลย {activePunishmentEmoji}
+          ใครที่ <strong>เคยทำ</strong> สารภาพแล้วรับบทลงโทษเลย
         </p>
 
         <button type="button" className="btn btn-primary btn-lg btn-block" onClick={handleNext}>
@@ -153,7 +159,7 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
       <NativeDialog
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
-        title="✨ เพิ่มประโยค 'ฉันไม่เคย...'"
+        title="เพิ่มประโยค 'ฉันไม่เคย...'"
       >
         <form onSubmit={handleAddCustom} style={{ display: 'grid', gap: '0.85rem' }}>
           <div className="pill-group">
@@ -165,7 +171,7 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
                 aria-pressed={newCat === cat.id}
                 onClick={() => setNewCat(cat.id as Exclude<NeverCategory, 'all'>)}
               >
-                {cat.emoji} {cat.label}
+                {cat.label}
               </button>
             ))}
           </div>

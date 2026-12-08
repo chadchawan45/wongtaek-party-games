@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, RotateCw, Trash2 } from 'lucide-react';
+import { Pencil, Plus, RotateCw, Sparkles, Trash2, Users, Wine } from 'lucide-react';
 import { DEFAULT_PUNISHMENT_SLICES, WHEEL_COLORS } from '../data/wheelData';
 import type { WheelSlice } from '../types/party';
 import { createId } from '../utils/shuffle';
 import { soundEngine } from '../utils/sound';
 import { useParty } from '../context/PartyContext';
+import { WheelPointerSvg } from '../components/PartyGraphics';
 import { PenaltyQuickBar } from '../components/PenaltyQuickBar';
 
 interface PartyWheelGameProps {
@@ -53,7 +54,7 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = () => {
     if (mode === 'players') {
       return players.map((p, idx) => ({
         id: p.id,
-        label: `${p.avatar} ${p.name}`,
+        label: p.name,
         color: WHEEL_COLORS[idx % WHEEL_COLORS.length],
       }));
     }
@@ -116,14 +117,14 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = () => {
       ctx.font = `700 ${activeSlices.length > 10 ? 20 : 25}px "Kanit", "IBM Plex Sans Thai", sans-serif`;
       const text = slice.label.length > 16 ? `${slice.label.slice(0, 15)}…` : slice.label;
       ctx.lineWidth = 5;
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.78)';
       ctx.strokeText(text, radius - 28, 0);
       ctx.fillText(text, radius - 28, 0);
       ctx.restore();
     });
 
     ctx.beginPath();
-    ctx.arc(cx, cy, 46, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 48, 0, Math.PI * 2);
     ctx.fillStyle = '#161026';
     ctx.fill();
     ctx.lineWidth = 6;
@@ -189,7 +190,16 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = () => {
 
   return (
     <div style={{ display: 'grid', gap: '0.85rem' }}>
-      <h1 className="game-page-title">🎡 วงล้อวัดดวง</h1>
+      <div className="game-header-left">
+        <img
+          src="/art/party-wheel.jpg"
+          alt=""
+          width={36}
+          height={36}
+          className="game-header-thumb"
+        />
+        <h1 className="game-page-title">วงล้อวัดดวง</h1>
+      </div>
 
       <div className="pill-scroll">
         <button
@@ -203,7 +213,7 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = () => {
             setMode('punishment');
           }}
         >
-          🍻 บทลงโทษ
+          <Wine size={14} aria-hidden="true" /> บทลงโทษ
         </button>
         <button
           type="button"
@@ -216,7 +226,7 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = () => {
             setMode('players');
           }}
         >
-          👥 สุ่มเพื่อน ({players.length})
+          <Users size={14} aria-hidden="true" /> สุ่มเพื่อน ({players.length})
         </button>
         <button
           type="button"
@@ -229,7 +239,7 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = () => {
             setMode('custom');
           }}
         >
-          ✏️ กำหนดเอง
+          <Pencil size={14} aria-hidden="true" /> กำหนดเอง
         </button>
       </div>
 
@@ -237,21 +247,28 @@ export const PartyWheelGame: React.FC<PartyWheelGameProps> = () => {
         {winner ? (
           <div
             style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.45rem',
               padding: '0.75rem 1rem',
               borderRadius: 'var(--radius-md)',
               background: 'var(--accent-amber-soft)',
               border: '1px solid var(--accent-amber)',
               fontFamily: 'var(--font-display)',
-              fontSize: '1.4rem',
+              fontSize: '1.38rem',
               fontWeight: 800,
             }}
           >
-            🎉 {winner.label}
+            <Sparkles size={20} color="#ffd166" aria-hidden="true" />
+            <span>{winner.label}</span>
           </div>
         ) : null}
 
         <div className="wheel-stage">
-          <div className="wheel-pointer" aria-hidden="true">🔻</div>
+          <div className="wheel-pointer">
+            <WheelPointerSvg />
+          </div>
           <canvas
             ref={canvasRef}
             className="wheel-canvas"

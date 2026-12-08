@@ -1,18 +1,25 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   ChevronDown,
+  Clock,
+  Crosshair,
   Eye,
   EyeOff,
+  Lock,
+  MapPin,
   Pause,
   Play,
   Plus,
   RotateCcw,
   ShieldAlert,
+  UserCheck,
 } from 'lucide-react';
 import { SPYFALL_LOCATIONS, SPYFALL_PACKS } from '../data/spyfallData';
 import { useRoom } from '../context/RoomContext';
+import { PlayerAvatar } from '../components/PartyGraphics';
 import { soundEngine } from '../utils/sound';
 import { NativeDialog } from '../components/NativeDialog';
 import { RoomPenaltyBar } from './RoomPenaltyBar';
@@ -71,7 +78,14 @@ export const RoomSpyfallGame: React.FC = () => {
               <ArrowLeft size={16} aria-hidden="true" />
             </button>
           ) : null}
-          <h1 className="game-page-title">🕵️ สปายฟอล</h1>
+          <img
+            src="/art/spy-hunt.jpg"
+            alt=""
+            width={34}
+            height={34}
+            className="game-header-thumb"
+          />
+          <h1 className="game-page-title">สายลับในวง</h1>
         </div>
         {isHost && spyfall.phase !== 'setup' ? (
           <button
@@ -84,12 +98,12 @@ export const RoomSpyfallGame: React.FC = () => {
         ) : null}
       </div>
 
-      {/* SETUP */}
       {spyfall.phase === 'setup' ? (
         <div className="surface-card" style={{ display: 'grid', gap: '1rem' }}>
           {room.members.length < 3 ? (
             <div className="rule-chip rule-chip-danger" style={{ whiteSpace: 'normal' }}>
-              ⚠️ ต้องมีเพื่อนในห้องอย่างน้อย 3 คน (ตอนนี้ {room.members.length} คน)
+              <AlertTriangle size={15} aria-hidden="true" />
+              ต้องมีเพื่อนในห้องอย่างน้อย 3 คน (ตอนนี้ {room.members.length} คน)
             </div>
           ) : null}
 
@@ -107,7 +121,7 @@ export const RoomSpyfallGame: React.FC = () => {
                   aria-pressed={spyfall.packId === pack.id}
                   onClick={() => sendAction({ type: 'spyfall_config', packId: pack.id })}
                 >
-                  {pack.emoji} {pack.label}
+                  {pack.label}
                 </button>
               ))}
             </div>
@@ -115,7 +129,7 @@ export const RoomSpyfallGame: React.FC = () => {
 
           <div>
             <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginBlockEnd: '0.4rem' }}>
-              สายลับ &amp; เวลา
+              จำนวนสายลับ &amp; เวลา
             </div>
             <div className="pill-scroll">
               <button
@@ -125,7 +139,7 @@ export const RoomSpyfallGame: React.FC = () => {
                 aria-pressed={spyfall.spyCount === 1}
                 onClick={() => sendAction({ type: 'spyfall_config', spyCount: 1 })}
               >
-                🕵️ 1 คน
+                <ShieldAlert size={14} aria-hidden="true" /> สายลับ 1 คน
               </button>
               <button
                 type="button"
@@ -134,7 +148,7 @@ export const RoomSpyfallGame: React.FC = () => {
                 aria-pressed={spyfall.spyCount === 2}
                 onClick={() => sendAction({ type: 'spyfall_config', spyCount: 2 })}
               >
-                🕵️ 2 คน (6+)
+                <ShieldAlert size={14} aria-hidden="true" /> สายลับ 2 คน (6+)
               </button>
               {[5, 7, 10].map((min) => (
                 <button
@@ -145,7 +159,7 @@ export const RoomSpyfallGame: React.FC = () => {
                   aria-pressed={spyfall.durationMinutes === min}
                   onClick={() => sendAction({ type: 'spyfall_config', durationMinutes: min })}
                 >
-                  ⏱️ {min} นาที
+                  <Clock size={14} aria-hidden="true" /> {min} นาที
                 </button>
               ))}
             </div>
@@ -166,13 +180,12 @@ export const RoomSpyfallGame: React.FC = () => {
             </button>
           ) : (
             <div className="rule-chip rule-chip-amber" style={{ justifyContent: 'center', padding: '0.7rem' }}>
-              ⏳ รอหัวห้องกดแจกการ์ดลับ...
+              รอหัวห้องกดแจกการ์ดลับ...
             </div>
           )}
         </div>
       ) : null}
 
-      {/* PLAY */}
       {spyfall.phase === 'play' ? (
         <div style={{ display: 'grid', gap: '0.85rem' }}>
           <div
@@ -184,8 +197,10 @@ export const RoomSpyfallGame: React.FC = () => {
                 : ''
             }`}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBlockEnd: '0.65rem' }}>
-              <span className="rule-chip">🔒 การ์ดลับของคุณ</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBlockEnd: '0.7rem' }}>
+              <span className="rule-chip">
+                <Lock size={13} aria-hidden="true" /> การ์ดลับของคุณ
+              </span>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -201,13 +216,20 @@ export const RoomSpyfallGame: React.FC = () => {
 
             {roleHidden ? (
               <div style={{ paddingBlock: '1rem', color: 'var(--text-secondary)' }}>
-                🙈 ซ่อนอยู่ (แตะ "เปิดดู" เมื่อต้องการ)
+                ซ่อนอยู่ (แตะ &quot;เปิดดู&quot; เมื่อต้องการ)
               </div>
             ) : !spyfallSecret ? (
               <p style={{ color: 'var(--text-secondary)', margin: 0 }}>คุณเข้ามาหลังเริ่มรอบแล้ว รอรอบหน้า</p>
             ) : spyfallSecret.isSpy ? (
-              <div>
-                <span className="rule-chip rule-chip-danger" style={{ marginBlockEnd: '0.45rem' }}>
+              <div style={{ display: 'grid', gap: '0.6rem', justifyItems: 'center' }}>
+                <img
+                  src="/art/spy-hunt.jpg"
+                  alt=""
+                  width={84}
+                  height={84}
+                  className="role-art-badge"
+                />
+                <span className="rule-chip rule-chip-danger">
                   <ShieldAlert size={16} aria-hidden="true" /> คุณคือสายลับ (SPY)!
                 </span>
                 <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
@@ -215,12 +237,16 @@ export const RoomSpyfallGame: React.FC = () => {
                 </p>
               </div>
             ) : (
-              <div>
-                <div style={{ fontSize: '2.7rem', lineHeight: 1.1 }}>{spyfallSecret.location?.emoji}</div>
-                <h2 style={{ margin: '0.15rem 0 0.5rem', fontFamily: 'var(--font-display)', fontSize: '1.7rem', color: '#67e8f9' }}>
+              <div style={{ display: 'grid', gap: '0.5rem', justifyItems: 'center' }}>
+                <span className="rule-chip rule-chip-cyan">
+                  <MapPin size={15} aria-hidden="true" /> สถานที่ลับ
+                </span>
+                <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.75rem', color: '#67e8f9' }}>
                   {spyfallSecret.location?.name}
                 </h2>
-                <span className="rule-chip rule-chip-amber">🎭 {spyfallSecret.roleTitle}</span>
+                <span className="rule-chip rule-chip-amber">
+                  <UserCheck size={14} aria-hidden="true" /> บทบาท: {spyfallSecret.roleTitle}
+                </span>
               </div>
             )}
           </div>
@@ -263,12 +289,8 @@ export const RoomSpyfallGame: React.FC = () => {
 
             <div className="action-stack two-col">
               {canGuessLocation ? (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => setGuessModalOpen(true)}
-                >
-                  🎯 สายลับทายสถานที่
+                <button type="button" className="btn btn-primary" onClick={() => setGuessModalOpen(true)}>
+                  <Crosshair size={17} aria-hidden="true" /> สายลับทายสถานที่
                 </button>
               ) : null}
               {isHost ? (
@@ -285,7 +307,10 @@ export const RoomSpyfallGame: React.FC = () => {
 
           <details className="penalty-bar" style={{ marginBlockStart: 0 }}>
             <summary className="penalty-summary">
-              <span>🗺️ ตารางสถานที่ส่วนตัว ({availableLocations.length})</span>
+              <span className="penalty-summary-label">
+                <MapPin size={16} aria-hidden="true" />
+                <span>ตารางสถานที่ส่วนตัว ({availableLocations.length})</span>
+              </span>
               <span className="penalty-summary-meta">
                 แตะขีดฆ่า
                 <ChevronDown size={18} aria-hidden="true" className="penalty-chevron" />
@@ -306,7 +331,7 @@ export const RoomSpyfallGame: React.FC = () => {
                         setCrossedIds((p) => ({ ...p, [loc.id]: !p[loc.id] }));
                       }}
                     >
-                      <span aria-hidden="true">{loc.emoji}</span>
+                      <MapPin size={14} style={{ flexShrink: 0, opacity: 0.65 }} aria-hidden="true" />
                       <span>{loc.name}</span>
                     </button>
                   );
@@ -320,7 +345,6 @@ export const RoomSpyfallGame: React.FC = () => {
         </div>
       ) : null}
 
-      {/* REVEAL */}
       {spyfall.phase === 'reveal' && spyfall.reveal ? (
         <div style={{ display: 'grid', gap: '0.85rem' }}>
           <div className="privacy-card is-spy" style={{ display: 'grid', gap: '0.8rem' }}>
@@ -329,13 +353,13 @@ export const RoomSpyfallGame: React.FC = () => {
               <h2 style={{ margin: '0.15rem 0 0', fontFamily: 'var(--font-display)', fontSize: '1.75rem' }}>
                 {spyfall.reveal.assignments
                   .filter((a) => a.isSpy)
-                  .map((s) => `${s.avatar} ${s.name}`)
+                  .map((s) => s.name)
                   .join(' & ')}
               </h2>
             </div>
 
             <span className="rule-chip rule-chip-cyan" style={{ justifySelf: 'center', fontSize: '1rem', padding: '0.45rem 1rem' }}>
-              {spyfall.reveal.location.emoji} {spyfall.reveal.location.name}
+              <MapPin size={16} aria-hidden="true" /> {spyfall.reveal.location.name}
             </span>
 
             {spyfall.reveal.spyGuessedCorrectly !== null ? (
@@ -345,14 +369,15 @@ export const RoomSpyfallGame: React.FC = () => {
                 }`}
                 style={{ justifySelf: 'center' }}
               >
-                {spyfall.reveal.spyGuessedCorrectly ? '🔥 สายลับทายถูก!' : '💥 สายลับทายผิด!'}
+                {spyfall.reveal.spyGuessedCorrectly ? 'สายลับทายถูก!' : 'สายลับทายผิด!'}
               </span>
             ) : null}
 
             <div className="pill-group" style={{ justifyContent: 'center' }}>
               {spyfall.reveal.assignments.map((a) => (
                 <span key={a.memberId} className={`rule-chip ${a.isSpy ? 'rule-chip-danger' : ''}`}>
-                  {a.avatar} {a.name}: {a.roleTitle}
+                  <PlayerAvatar avatar={a.avatar} size={18} />
+                  {a.name}: {a.roleTitle}
                 </span>
               ))}
             </div>
@@ -367,7 +392,7 @@ export const RoomSpyfallGame: React.FC = () => {
                   sendAction({ type: 'spyfall_start' });
                 }}
               >
-                🔄 แจกรอบใหม่
+                <RotateCcw size={18} aria-hidden="true" /> แจกรอบใหม่
               </button>
             ) : (
               <span style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>
@@ -382,7 +407,7 @@ export const RoomSpyfallGame: React.FC = () => {
       <NativeDialog
         open={guessModalOpen}
         onClose={() => setGuessModalOpen(false)}
-        title="🎯 สายลับทายสถานที่"
+        title="สายลับทายสถานที่"
       >
         <div className="location-board">
           {availableLocations.map((loc) => (
@@ -395,7 +420,7 @@ export const RoomSpyfallGame: React.FC = () => {
                 sendAction({ type: 'spyfall_spy_guess', locationId: loc.id });
               }}
             >
-              <span aria-hidden="true">{loc.emoji}</span>
+              <MapPin size={14} style={{ flexShrink: 0, opacity: 0.65 }} aria-hidden="true" />
               <span>{loc.name}</span>
             </button>
           ))}

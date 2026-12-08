@@ -1,7 +1,8 @@
 import React from 'react';
-import { ChevronRight, Smartphone, Users } from 'lucide-react';
+import { ChevronRight, Crown, Users } from 'lucide-react';
 import type { GameId } from '../types/party';
 import { useParty } from '../context/PartyContext';
+import { PunishmentIcon } from './PartyGraphics';
 import { soundEngine } from '../utils/sound';
 
 interface GameHubProps {
@@ -11,21 +12,57 @@ interface GameHubProps {
   onOpenRoomMode: () => void;
 }
 
-interface GameListItem {
+interface GameTileItem {
   id: Exclude<GameId, 'hub' | 'ohana'>;
   title: string;
   hint: string;
-  emoji: string;
+  art: string;
   accent: string;
 }
 
-const OTHER_GAMES: GameListItem[] = [
-  { id: 'spyfall', title: 'สปายฟอล', hint: 'หาสายลับที่ไม่รู้สถานที่', emoji: '🕵️', accent: '#22d3ee' },
-  { id: 'truth-or-dare', title: 'กล้าหรือท้า', hint: 'ตอบความจริง หรือ ทำคำท้า', emoji: '🔥', accent: '#ff3b7f' },
-  { id: 'never-have-i-ever', title: 'ไม่เคย...เลย', hint: 'ใครเคยทำ รับโทษ', emoji: '🙊', accent: '#a855f7' },
-  { id: 'most-likely', title: 'ใครมีแนวโน้มสุด', hint: 'นับ 3-2-1 แล้วโหวตพร้อมกัน', emoji: '👉', accent: '#10b981' },
-  { id: 'time-bomb', title: 'ระเบิดเวลา', hint: 'ตอบคำแล้วส่งต่อก่อนระเบิด', emoji: '💣', accent: '#fb923c' },
-  { id: 'party-wheel', title: 'วงล้อวัดดวง', hint: 'หมุนสุ่มบทลงโทษหรือคนโดน', emoji: '🎡', accent: '#ffb703' },
+const OTHER_GAMES: GameTileItem[] = [
+  {
+    id: 'spyfall',
+    title: 'สายลับในวง',
+    hint: 'จับโกหกหาคนไม่รู้สถานที่',
+    art: '/art/spy-hunt.jpg',
+    accent: '#22d3ee',
+  },
+  {
+    id: 'truth-or-dare',
+    title: 'กล้าหรือท้า',
+    hint: 'ตอบความจริง หรือ ทำคำท้า',
+    art: '/art/truth-dare.jpg',
+    accent: '#ff3b7f',
+  },
+  {
+    id: 'never-have-i-ever',
+    title: 'ไม่เคย...เลย',
+    hint: 'ใครเคยทำ สารภาพรับโทษ',
+    art: '/art/never-ever.jpg',
+    accent: '#a855f7',
+  },
+  {
+    id: 'most-likely',
+    title: 'ใครมีแนวโน้มสุด',
+    hint: 'นับ 3-2-1 โหวตพร้อมกัน',
+    art: '/art/most-likely.jpg',
+    accent: '#10b981',
+  },
+  {
+    id: 'time-bomb',
+    title: 'ระเบิดเวลา',
+    hint: 'ตอบให้ไว ส่งก่อนตู้ม',
+    art: '/art/time-bomb.jpg',
+    accent: '#fb923c',
+  },
+  {
+    id: 'party-wheel',
+    title: 'วงล้อวัดดวง',
+    hint: 'หมุนสุ่มบทลงโทษหรือชื่อ',
+    art: '/art/party-wheel.jpg',
+    accent: '#ffb703',
+  },
 ];
 
 export const GameHub: React.FC<GameHubProps> = ({
@@ -34,7 +71,7 @@ export const GameHub: React.FC<GameHubProps> = ({
   onOpenPunishment,
   onOpenRoomMode,
 }) => {
-  const { players, activePunishmentEmoji, activePunishmentText } = useParty();
+  const { players, punishment, activePunishmentText } = useParty();
 
   const launch = (id: GameId) => {
     soundEngine.playTap();
@@ -50,18 +87,30 @@ export const GameHub: React.FC<GameHubProps> = ({
           <span>{players.length} คนในวง</span>
         </button>
         <button type="button" className="setup-chip" onClick={onOpenPunishment}>
-          <span aria-hidden="true">{activePunishmentEmoji}</span>
+          <PunishmentIcon preset={punishment.preset} size={16} />
           <span className="setup-chip-text">{activePunishmentText}</span>
         </button>
       </div>
 
-      {/* Two main actions */}
+      {/* Two Illustrated Flagship Feature Cards */}
       <div className="hub-feature-grid">
-        <button type="button" className="feature-card feature-ohana" onClick={() => launch('ohana')}>
-          <span className="feature-emoji" aria-hidden="true">🃏</span>
+        <button type="button" className="feature-card feature-kings" onClick={() => launch('ohana')}>
+          <span className="feature-art-wrap">
+            <img
+              src="/art/kings-cup.jpg"
+              alt=""
+              width={72}
+              height={72}
+              className="feature-art-img"
+            />
+          </span>
           <span className="feature-body">
-            <span className="feature-title">ไพ่โอฮาน่า</span>
-            <span className="feature-hint">จั่วไพ่ทีละใบ ทำตามกติกา</span>
+            <span className="feature-kicker">
+              <Crown size={12} aria-hidden="true" />
+              เกมฮิตประจำวง
+            </span>
+            <span className="feature-title">ไพ่วงแตก (King&apos;s Cup)</span>
+            <span className="feature-hint">จั่วไพ่ 52 ใบ ทำตามกติกา A–K สุดปั่น</span>
           </span>
           <ChevronRight size={22} aria-hidden="true" className="feature-chevron" />
         </button>
@@ -74,36 +123,57 @@ export const GameHub: React.FC<GameHubProps> = ({
             onOpenRoomMode();
           }}
         >
-          <span className="feature-emoji" aria-hidden="true">
-            <Smartphone size={26} />
+          <span className="feature-art-wrap">
+            <img
+              src="/art/multi-room.jpg"
+              alt=""
+              width={72}
+              height={72}
+              className="feature-art-img"
+            />
           </span>
           <span className="feature-body">
+            <span className="feature-kicker">
+              <span className="live-dot" aria-hidden="true" />
+              ออนไลน์ 4 หลัก
+            </span>
             <span className="feature-title">เล่นหลายเครื่อง</span>
-            <span className="feature-hint">ใส่เลขห้อง 4 หลัก ใช้มือถือทุกคน</span>
+            <span className="feature-hint">ใส่เลขห้อง เล่นร่วมกันบนมือถือทุกคน</span>
           </span>
           <ChevronRight size={22} aria-hidden="true" className="feature-chevron" />
         </button>
       </div>
 
-      {/* Other games */}
-      <h2 className="hub-section-title">เกมอื่น ๆ</h2>
-      <ul className="game-list" role="list">
+      {/* 2-Column Illustrated Party Games Grid */}
+      <div className="hub-section-row">
+        <h2 className="hub-section-title">เกมวงเหล้าทั้งหมด</h2>
+        <span className="hub-section-count">6 เกม</span>
+      </div>
+
+      <ul className="arcade-grid" role="list">
         {OTHER_GAMES.map((g) => (
           <li key={g.id}>
             <button
               type="button"
-              className="game-row"
-              style={{ '--row-accent': g.accent } as React.CSSProperties}
+              className="arcade-tile"
+              style={{ '--tile-accent': g.accent } as React.CSSProperties}
               onClick={() => launch(g.id)}
             >
-              <span className="game-row-icon" aria-hidden="true">
-                {g.emoji}
+              <span className="arcade-art-frame">
+                <img
+                  src={g.art}
+                  alt=""
+                  width={240}
+                  height={180}
+                  loading="lazy"
+                  decoding="async"
+                  className="arcade-art-img"
+                />
               </span>
-              <span className="game-row-body">
-                <span className="game-row-title">{g.title}</span>
-                <span className="game-row-hint">{g.hint}</span>
+              <span className="arcade-tile-meta">
+                <span className="arcade-tile-title">{g.title}</span>
+                <span className="arcade-tile-hint">{g.hint}</span>
               </span>
-              <ChevronRight size={20} aria-hidden="true" className="game-row-chevron" />
             </button>
           </li>
         ))}

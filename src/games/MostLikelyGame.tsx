@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronRight, Shuffle, Timer } from 'lucide-react';
+import { ChevronRight, Megaphone, Shuffle, Target, Timer } from 'lucide-react';
 import { LIKELY_CATEGORIES, MOST_LIKELY_PROMPTS } from '../data/mostLikelyData';
 import type { LikelyCategory, MostLikelyPrompt } from '../types/party';
 import { shuffleArray } from '../utils/shuffle';
@@ -69,7 +69,16 @@ export const MostLikelyGame: React.FC<MostLikelyGameProps> = () => {
   return (
     <div style={{ display: 'grid', gap: '0.85rem' }}>
       <div className="game-header-bar" style={{ marginBlockEnd: 0 }}>
-        <h1 className="game-page-title">👉 ใครมีแนวโน้มสุด</h1>
+        <div className="game-header-left">
+          <img
+            src="/art/most-likely.jpg"
+            alt=""
+            width={36}
+            height={36}
+            className="game-header-thumb"
+          />
+          <h1 className="game-page-title">ใครมีแนวโน้มสุด</h1>
+        </div>
         <button
           type="button"
           className="nav-pill icon-only"
@@ -89,7 +98,7 @@ export const MostLikelyGame: React.FC<MostLikelyGameProps> = () => {
             aria-pressed={category === cat.id}
             onClick={() => handleCategoryChange(cat.id)}
           >
-            {cat.emoji} {cat.label}
+            {cat.label}
           </button>
         ))}
       </div>
@@ -104,17 +113,29 @@ export const MostLikelyGame: React.FC<MostLikelyGameProps> = () => {
         {countdown !== null ? (
           <div
             style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
               fontFamily: 'var(--font-display)',
-              fontSize: 'clamp(2.4rem, 1.8rem + 5vw, 3.6rem)',
+              fontSize: 'clamp(2.2rem, 1.7rem + 4.5vw, 3.3rem)',
               fontWeight: 800,
               color: countdown === 0 ? '#ff6b9d' : '#ffd166',
               lineHeight: 1.1,
             }}
           >
-            {countdown > 0 ? countdown : noPointingRule ? '📣 ตะโกนชื่อเลย!' : '👉 ชี้เลย!'}
+            {countdown > 0 ? (
+              countdown
+            ) : (
+              <>
+                <Megaphone size={32} aria-hidden="true" />
+                {noPointingRule ? 'ตะโกนชื่อเลย!' : 'โหวตพร้อมกัน!'}
+              </>
+            )}
           </div>
         ) : voteDone ? (
-          <span className="rule-chip rule-chip-amber">🎯 ใครโดนโหวตเยอะสุดรับบทลงโทษ!</span>
+          <span className="rule-chip rule-chip-amber">
+            <Target size={14} aria-hidden="true" /> ใครโดนโหวตเยอะสุดรับบทลงโทษ!
+          </span>
         ) : null}
 
         <div className="action-stack two-col">

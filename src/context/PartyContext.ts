@@ -5,63 +5,47 @@ import type {
   PunishmentPreset,
   PunishmentPresetId,
 } from '../types/party';
+import { AVATAR_IDS } from '../data/avatarCatalog';
 
 export const PUNISHMENT_PRESETS: PunishmentPreset[] = [
   {
     id: 'drink',
     label: 'สายดื่ม (วงเหล้า)',
-    emoji: '🍺',
+    emoji: 'drink',
     shortAction: 'ดื่ม 1 อึก / หมดแก้วตามตกลง',
     description: 'ดื่มเครื่องดื่มในแก้ว 1 อึกใหญ่ หรือหมดแก้วสำหรับบทลงโทษหนัก',
   },
   {
     id: 'water',
     label: 'สายน้ำเปล่า / น้ำอัดลม',
-    emoji: '💧',
+    emoji: 'water',
     shortAction: 'ดื่มน้ำเปล่า 1 อึกใหญ่',
     description: 'เล่นสนุกได้ทุกคนโดยไม่พึ่งแอลกอฮอล์ ดื่มน้ำให้จุกกันไปเลย!',
   },
   {
     id: 'powder',
-    label: 'สายทาแป้ง (สไตล์โอฮาน่า)',
-    emoji: '🤍',
+    label: 'สายทาแป้งหน้าขาว',
+    emoji: 'powder',
     shortAction: 'โดนป้ายแป้งหน้าขาว 1 ที',
-    description: 'เอกลักษณ์ช่อง OHANA! แพ้ปุ๊บโดนป้ายแป้งที่หน้า ใครขาวสุดฮาสุด',
+    description: 'สายปาร์ตี้สุดฮา แพ้ปุ๊บโดนป้ายแป้งที่หน้า ใครขาวสุดฮาสุด!',
   },
   {
     id: 'funny',
     label: 'สายฮา / ออกกำลังกาย',
-    emoji: '💥',
+    emoji: 'funny',
     shortAction: 'สควอท 5 ที หรือโดนดีดหู 1 ที',
     description: 'บทลงโทษสายฮาแบบไม่ดื่ม จะดีดหู สควอท หรือวิดพื้นก็มันส์!',
   },
   {
     id: 'custom',
     label: 'กำหนดบทลงโทษเอง',
-    emoji: '✏️',
+    emoji: 'custom',
     shortAction: 'ทำตามบทลงโทษที่วงตกลง',
     description: 'พิมพ์บทลงโทษประจำแก๊งของคุณเองได้เลย',
   },
 ];
 
-export const PLAYER_AVATARS = [
-  '😎',
-  '🤠',
-  '🦊',
-  '🐻',
-  '🐸',
-  '🦁',
-  '🐙',
-  '🦄',
-  '👻',
-  '🤖',
-  '🌶️',
-  '🍻',
-  '👑',
-  '🔥',
-  '⚡',
-  '🎭',
-];
+export const PLAYER_AVATARS = AVATAR_IDS;
 
 export interface PartyContextValue {
   players: Player[];

@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useState } from 'react';
 import QRCode from 'qrcode';
-import { Wifi } from 'lucide-react';
+import { QrCode, Wifi } from 'lucide-react';
 import { NativeDialog } from './NativeDialog';
 import { CopyButton } from './CopyButton';
 
@@ -31,7 +31,6 @@ export const RoomInviteDialog: React.FC<RoomInviteDialogProps> = ({
         if (cancelled) return;
         const urls = Array.isArray(data.lanUrls) ? data.lanUrls : [];
         setLanUrls(urls);
-        // Prefer LAN IP automatically if currently viewing from localhost so phones can actually connect!
         const isLocalhost =
           window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
         if (isLocalhost && urls.length > 0) {
@@ -75,25 +74,25 @@ export const RoomInviteDialog: React.FC<RoomInviteDialogProps> = ({
     <NativeDialog
       open={open}
       onClose={onClose}
-      title="📱 ชวนเพื่อนเข้าห้องบนมือถือทุกคน"
+      title="ชวนเพื่อนเข้าห้อง"
       footer={
         <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
-          พร้อมเล่นแล้ว!
+          พร้อมเล่นแล้ว
         </button>
       }
     >
-      <div style={{ display: 'grid', gap: '1.1rem', textAlign: 'center' }}>
+      <div style={{ display: 'grid', gap: '1rem', textAlign: 'center' }}>
         <div>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            บอกเลขห้อง 4 หลักนี้ให้เพื่อนใส่ได้เลย:
+          <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+            บอกเลขห้อง 4 หลักนี้ให้เพื่อนใส่:
           </div>
           <div
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.75rem',
+              gap: '0.7rem',
               marginBlockStart: '0.4rem',
-              padding: '0.6rem 1.25rem',
+              padding: '0.55rem 1.15rem',
               borderRadius: 'var(--radius-lg)',
               background: 'var(--accent-amber-soft)',
               border: '2px solid var(--accent-amber)',
@@ -103,9 +102,9 @@ export const RoomInviteDialog: React.FC<RoomInviteDialogProps> = ({
               id={codeTargetId}
               style={{
                 fontFamily: 'var(--font-display)',
-                fontSize: '2.35rem',
+                fontSize: '2.2rem',
                 fontWeight: 800,
-                letterSpacing: '0.22em',
+                letterSpacing: '0.2em',
                 color: '#ffd166',
                 lineHeight: 1,
               }}
@@ -114,17 +113,17 @@ export const RoomInviteDialog: React.FC<RoomInviteDialogProps> = ({
             </span>
             <CopyButton
               targetId={codeTargetId}
-              label="คัดลอกเลข"
+              label="คัดลอก"
               ariaLabel="คัดลอกเลขห้อง 4 หลัก"
             />
           </div>
         </div>
 
         {qrDataUrl ? (
-          <div style={{ display: 'grid', placeItems: 'center', gap: '0.5rem' }}>
+          <div style={{ display: 'grid', placeItems: 'center', gap: '0.45rem' }}>
             <div
               style={{
-                padding: '0.7rem',
+                padding: '0.65rem',
                 borderRadius: 'var(--radius-md)',
                 background: '#ffffff',
                 inlineSize: 'fit-content',
@@ -133,25 +132,34 @@ export const RoomInviteDialog: React.FC<RoomInviteDialogProps> = ({
               <img
                 src={qrDataUrl}
                 alt={`QR Code สำหรับเข้าห้อง ${roomCode}`}
-                width={200}
-                height={200}
+                width={196}
+                height={196}
               />
             </div>
-            <span style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
-              📷 ให้เพื่อนสแกน QR Code เพื่อกรอกเลขห้องอัตโนมัติทันที!
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                fontSize: '0.82rem',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <QrCode size={14} aria-hidden="true" />
+              สแกนเพื่อกรอกเลขห้องอัตโนมัติ
             </span>
           </div>
         ) : null}
 
         <div
           style={{
-            padding: '0.85rem',
+            padding: '0.8rem',
             borderRadius: 'var(--radius-md)',
             background: 'var(--bg-surface)',
             border: '1px solid var(--border-subtle)',
             textAlign: 'start',
             display: 'grid',
-            gap: '0.55rem',
+            gap: '0.5rem',
           }}
         >
           <div
@@ -159,25 +167,25 @@ export const RoomInviteDialog: React.FC<RoomInviteDialogProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: '0.4rem',
-              fontSize: '0.82rem',
+              fontSize: '0.8rem',
               color: 'var(--accent-cyan)',
               fontWeight: 600,
             }}
           >
-            <Wifi size={15} aria-hidden="true" />
-            <span>ลิงก์เข้าห้อง (ใช้ Wi-Fi / Hotspot วงเดียวกัน หรือผ่านเว็บที่อัปโหลดแล้ว):</span>
+            <Wifi size={14} aria-hidden="true" />
+            <span>ลิงก์เข้าห้องโดยตรง:</span>
           </div>
 
           <div className="field-row" style={{ flexWrap: 'wrap' }}>
             <code
               id={linkTargetId}
               style={{
-                flex: '1 1 200px',
-                padding: '0.5rem 0.7rem',
+                flex: '1 1 180px',
+                padding: '0.45rem 0.65rem',
                 borderRadius: 'var(--radius-sm)',
                 background: 'var(--bg-input)',
                 border: '1px solid var(--border-subtle)',
-                fontSize: '0.84rem',
+                fontSize: '0.82rem',
                 wordBreak: 'break-all',
               }}
             >
@@ -191,13 +199,13 @@ export const RoomInviteDialog: React.FC<RoomInviteDialogProps> = ({
           </div>
 
           {lanUrls.length > 1 ? (
-            <div className="pill-group">
+            <div className="pill-scroll">
               {lanUrls.map((url) => (
                 <button
                   key={url}
                   type="button"
                   className={`filter-pill ${selectedBaseUrl === url ? 'is-active' : ''}`}
-                  style={{ fontSize: '0.76rem', minBlockSize: '1.85rem' }}
+                  style={{ fontSize: '0.75rem', minBlockSize: '1.85rem' }}
                   onClick={() => setSelectedBaseUrl(url)}
                 >
                   {url.replace('http://', '')}

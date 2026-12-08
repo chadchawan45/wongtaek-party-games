@@ -1,10 +1,22 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Dices, Flame, Plus, Shuffle, Skull } from 'lucide-react';
+import {
+  Check,
+  Dices,
+  Flame,
+  MessageCircleQuestion,
+  Plus,
+  RefreshCw,
+  Shuffle,
+  Skull,
+  Snowflake,
+  Wine,
+} from 'lucide-react';
 import { DEFAULT_TRUTH_OR_DARE, HEAT_LEVEL_META } from '../data/truthOrDareData';
 import type { HeatLevel, TruthOrDarePrompt } from '../types/party';
 import { createId, pickRandom } from '../utils/shuffle';
 import { soundEngine } from '../utils/sound';
 import { useParty } from '../context/PartyContext';
+import { PlayerAvatar } from '../components/PartyGraphics';
 import { NativeDialog } from '../components/NativeDialog';
 import { PenaltyQuickBar } from '../components/PenaltyQuickBar';
 
@@ -24,8 +36,14 @@ function loadCustomPrompts(): TruthOrDarePrompt[] {
   return [];
 }
 
+const HeatIcon: React.FC<{ level: HeatLevel; size?: number }> = ({ level, size = 14 }) => {
+  if (level === 'chill') return <Snowflake size={size} aria-hidden="true" />;
+  if (level === 'party') return <Wine size={size} aria-hidden="true" />;
+  return <Flame size={size} aria-hidden="true" />;
+};
+
 export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
-  const { players, incrementPenalty, activePunishmentEmoji } = useParty();
+  const { players, incrementPenalty } = useParty();
 
   const [selectedLevels, setSelectedLevels] = useState<HeatLevel[]>(['chill', 'party']);
   const [turnMode, setTurnMode] = useState<'random' | 'circle'>('random');
@@ -136,7 +154,16 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
   return (
     <div style={{ display: 'grid', gap: '0.85rem' }}>
       <div className="game-header-bar" style={{ marginBlockEnd: 0 }}>
-        <h1 className="game-page-title">🔥 กล้าหรือท้า</h1>
+        <div className="game-header-left">
+          <img
+            src="/art/truth-dare.jpg"
+            alt=""
+            width={36}
+            height={36}
+            className="game-header-thumb"
+          />
+          <h1 className="game-page-title">กล้าหรือท้า</h1>
+        </div>
         <div className="nav-controls">
           <button
             type="button"
@@ -163,7 +190,6 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
         </div>
       </div>
 
-      {/* Single-Row Heat Filter */}
       <div className="pill-scroll">
         {(['chill', 'party', 'spicy'] as HeatLevel[]).map((lvl) => {
           const meta = HEAT_LEVEL_META[lvl];
@@ -176,13 +202,13 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
               aria-pressed={active}
               onClick={() => toggleLevel(lvl)}
             >
-              {meta.emoji} {meta.label}
+              <HeatIcon level={lvl} />
+              <span>{meta.label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Focused Stage */}
       <div
         className={`prompt-showcase ${
           activePrompt ? (activePrompt.type === 'truth' ? 'is-truth' : 'is-dare') : ''
@@ -190,8 +216,9 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
       >
         {currentPlayer ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-            <span className="rule-chip rule-chip-amber" style={{ fontSize: '0.96rem' }}>
-              {currentPlayer.avatar} {currentPlayer.name}
+            <span className="rule-chip rule-chip-amber" style={{ fontSize: '0.96rem', paddingInlineStart: '0.35rem' }}>
+              <PlayerAvatar avatar={currentPlayer.avatar} size={22} />
+              <span>{currentPlayer.name}</span>
             </span>
             <button
               type="button"
@@ -215,7 +242,7 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
                 disabled={isSpinningPlayer}
                 onClick={() => drawPrompt('truth')}
               >
-                💬 กล้า (Truth)
+                <MessageCircleQuestion size={19} aria-hidden="true" /> กล้า (Truth)
               </button>
               <button
                 type="button"
@@ -232,7 +259,7 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
               disabled={isSpinningPlayer}
               onClick={() => drawPrompt('random')}
             >
-              🎲 สุ่มให้เลย
+              <Dices size={17} aria-hidden="true" /> สุ่มให้เลย
             </button>
           </>
         ) : (
@@ -242,8 +269,14 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
                 activePrompt.type === 'truth' ? 'rule-chip-cyan' : 'rule-chip-danger'
               }`}
             >
-              {activePrompt.type === 'truth' ? '💬 กล้า' : '🔥 ท้า'} ·{' '}
-              {HEAT_LEVEL_META[activePrompt.level].emoji}
+              {activePrompt.type === 'truth' ? (
+                <MessageCircleQuestion size={14} aria-hidden="true" />
+              ) : (
+                <Flame size={14} aria-hidden="true" />
+              )}
+              <span>{activePrompt.type === 'truth' ? 'กล้า (TRUTH)' : 'ท้า (DARE)'}</span>
+              <span>·</span>
+              <HeatIcon level={activePrompt.level} size={13} />
             </span>
 
             <p className="prompt-text">{activePrompt.text}</p>
@@ -261,7 +294,7 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
                 className="btn btn-rose btn-lg"
                 onClick={() => handleComplete(false)}
               >
-                <Skull size={19} aria-hidden="true" /> ไม่กล้า ({activePunishmentEmoji})
+                <Skull size={19} aria-hidden="true" /> ไม่กล้า รับโทษ
               </button>
             </div>
             <button
@@ -269,7 +302,7 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
               className="btn btn-ghost btn-sm"
               onClick={() => drawPrompt(activePrompt.type)}
             >
-              🔄 เปลี่ยนข้อ
+              <RefreshCw size={14} aria-hidden="true" /> เปลี่ยนข้อ
             </button>
           </>
         )}
@@ -280,7 +313,7 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
       <NativeDialog
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
-        title="✨ เพิ่มโจทย์ลงกอง"
+        title="เพิ่มโจทย์ลงกอง"
       >
         <form onSubmit={handleSaveCustom} style={{ display: 'grid', gap: '0.85rem' }}>
           <div className="pill-group">
@@ -290,7 +323,7 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
               aria-pressed={newType === 'truth'}
               onClick={() => setNewType('truth')}
             >
-              💬 กล้า
+              <MessageCircleQuestion size={14} aria-hidden="true" /> กล้า
             </button>
             <button
               type="button"
@@ -298,7 +331,7 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
               aria-pressed={newType === 'dare'}
               onClick={() => setNewType('dare')}
             >
-              🔥 ท้า
+              <Flame size={14} aria-hidden="true" /> ท้า
             </button>
           </div>
           <div className="pill-group">
@@ -310,7 +343,7 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
                 aria-pressed={newLevel === lvl}
                 onClick={() => setNewLevel(lvl)}
               >
-                {HEAT_LEVEL_META[lvl].emoji} {HEAT_LEVEL_META[lvl].label}
+                <HeatIcon level={lvl} /> {HEAT_LEVEL_META[lvl].label}
               </button>
             ))}
           </div>

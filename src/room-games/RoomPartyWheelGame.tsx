@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Plus, RotateCw, Trash2 } from 'lucide-react';
+import { ArrowLeft, Pencil, Plus, RotateCw, Sparkles, Trash2, Users, Wine } from 'lucide-react';
 import { DEFAULT_PUNISHMENT_SLICES, WHEEL_COLORS } from '../data/wheelData';
 import type { WheelSlice } from '../types/party';
 import { useRoom } from '../context/RoomContext';
+import { WheelPointerSvg } from '../components/PartyGraphics';
 import { soundEngine } from '../utils/sound';
 import { RoomPenaltyBar } from './RoomPenaltyBar';
 
@@ -28,7 +29,7 @@ export const RoomPartyWheelGame: React.FC = () => {
     if (wheel.mode === 'players') {
       return (roomMembers ?? []).map((m, idx) => ({
         id: m.id,
-        label: `${m.avatar} ${m.name}`,
+        label: m.name,
         color: WHEEL_COLORS[idx % WHEEL_COLORS.length],
       }));
     }
@@ -122,14 +123,14 @@ export const RoomPartyWheelGame: React.FC = () => {
       ctx.font = `700 ${activeSlices.length > 10 ? 20 : 25}px "Kanit", "IBM Plex Sans Thai", sans-serif`;
       const text = slice.label.length > 16 ? `${slice.label.slice(0, 15)}…` : slice.label;
       ctx.lineWidth = 5;
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.78)';
       ctx.strokeText(text, radius - 28, 0);
       ctx.fillText(text, radius - 28, 0);
       ctx.restore();
     });
 
     ctx.beginPath();
-    ctx.arc(cx, cy, 46, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 48, 0, Math.PI * 2);
     ctx.fillStyle = '#161026';
     ctx.fill();
     ctx.lineWidth = 6;
@@ -166,7 +167,14 @@ export const RoomPartyWheelGame: React.FC = () => {
               <ArrowLeft size={16} aria-hidden="true" />
             </button>
           ) : null}
-          <h1 className="game-page-title">🎡 วงล้อวัดดวง</h1>
+          <img
+            src="/art/party-wheel.jpg"
+            alt=""
+            width={34}
+            height={34}
+            className="game-header-thumb"
+          />
+          <h1 className="game-page-title">วงล้อวัดดวง</h1>
         </div>
       </div>
 
@@ -178,7 +186,7 @@ export const RoomPartyWheelGame: React.FC = () => {
           aria-pressed={wheel.mode === 'punishment'}
           onClick={() => sendAction({ type: 'wheel_set_mode', mode: 'punishment' })}
         >
-          🍻 บทลงโทษ
+          <Wine size={14} aria-hidden="true" /> บทลงโทษ
         </button>
         <button
           type="button"
@@ -187,7 +195,7 @@ export const RoomPartyWheelGame: React.FC = () => {
           aria-pressed={wheel.mode === 'players'}
           onClick={() => sendAction({ type: 'wheel_set_mode', mode: 'players' })}
         >
-          👥 สุ่มเพื่อน ({members.length})
+          <Users size={14} aria-hidden="true" /> สุ่มเพื่อน ({members.length})
         </button>
         <button
           type="button"
@@ -196,7 +204,7 @@ export const RoomPartyWheelGame: React.FC = () => {
           aria-pressed={wheel.mode === 'custom'}
           onClick={() => sendAction({ type: 'wheel_set_mode', mode: 'custom' })}
         >
-          ✏️ กำหนดเอง
+          <Pencil size={14} aria-hidden="true" /> กำหนดเอง
         </button>
       </div>
 
@@ -204,21 +212,28 @@ export const RoomPartyWheelGame: React.FC = () => {
         {wheel.winnerLabel ? (
           <div
             style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.45rem',
               padding: '0.75rem 1rem',
               borderRadius: 'var(--radius-md)',
               background: 'var(--accent-amber-soft)',
               border: '1px solid var(--accent-amber)',
               fontFamily: 'var(--font-display)',
-              fontSize: '1.4rem',
+              fontSize: '1.38rem',
               fontWeight: 800,
             }}
           >
-            🎉 {wheel.winnerLabel}
+            <Sparkles size={20} color="#ffd166" aria-hidden="true" />
+            <span>{wheel.winnerLabel}</span>
           </div>
         ) : null}
 
         <div className="wheel-stage">
-          <div className="wheel-pointer" aria-hidden="true">🔻</div>
+          <div className="wheel-pointer">
+            <WheelPointerSvg />
+          </div>
           <canvas
             ref={canvasRef}
             className="wheel-canvas"

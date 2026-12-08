@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ChevronRight, Plus, Shuffle } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Hand, Plus, Shuffle } from 'lucide-react';
 import { NEVER_CATEGORIES } from '../data/neverHaveIEverData';
 import type { NeverCategory } from '../types/party';
 import { useRoom } from '../context/RoomContext';
+import { PlayerAvatar } from '../components/PartyGraphics';
 import { soundEngine } from '../utils/sound';
 import { NativeDialog } from '../components/NativeDialog';
 import { RoomPenaltyBar } from './RoomPenaltyBar';
 
 export const RoomNeverHaveIEverGame: React.FC = () => {
-  const { room, memberId, isHost, sendAction, activePunishmentEmoji } = useRoom();
+  const { room, memberId, isHost, sendAction } = useRoom();
 
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [newText, setNewText] = useState('');
@@ -42,7 +43,14 @@ export const RoomNeverHaveIEverGame: React.FC = () => {
               <ArrowLeft size={16} aria-hidden="true" />
             </button>
           ) : null}
-          <h1 className="game-page-title">🙊 ไม่เคย...เลย</h1>
+          <img
+            src="/art/never-ever.jpg"
+            alt=""
+            width={34}
+            height={34}
+            className="game-header-thumb"
+          />
+          <h1 className="game-page-title">ไม่เคย...เลย</h1>
         </div>
         <div className="nav-controls">
           <button
@@ -79,7 +87,7 @@ export const RoomNeverHaveIEverGame: React.FC = () => {
             aria-pressed={nh.category === cat.id}
             onClick={() => sendAction({ type: 'never_set_category', category: cat.id })}
           >
-            {cat.emoji} {cat.label}
+            {cat.label}
           </button>
         ))}
       </div>
@@ -98,7 +106,7 @@ export const RoomNeverHaveIEverGame: React.FC = () => {
             aria-pressed={myAnswer === 'did'}
             onClick={() => sendAction({ type: 'never_respond', answer: 'did' })}
           >
-            🙋‍♂️ ฉันเคย! ({activePunishmentEmoji})
+            <Hand size={18} aria-hidden="true" /> ฉันเคย! (รับโทษ)
           </button>
           <button
             type="button"
@@ -106,20 +114,22 @@ export const RoomNeverHaveIEverGame: React.FC = () => {
             aria-pressed={myAnswer === 'never'}
             onClick={() => sendAction({ type: 'never_respond', answer: 'never' })}
           >
-            😇 ไม่เคย
+            <Check size={18} aria-hidden="true" /> ไม่เคย
           </button>
         </div>
 
         {(confessedMembers.length > 0 || innocentMembers.length > 0) ? (
           <div className="pill-group" style={{ justifyContent: 'center' }}>
             {confessedMembers.map((m) => (
-              <span key={m.id} className="rule-chip rule-chip-danger">
-                🙋‍♂️ {m.avatar} {m.name}
+              <span key={m.id} className="rule-chip rule-chip-danger" style={{ paddingInlineStart: '0.35rem' }}>
+                <PlayerAvatar avatar={m.avatar} size={20} />
+                <span>{m.name} (เคย)</span>
               </span>
             ))}
             {innocentMembers.map((m) => (
-              <span key={m.id} className="rule-chip">
-                😇 {m.avatar} {m.name}
+              <span key={m.id} className="rule-chip" style={{ paddingInlineStart: '0.35rem' }}>
+                <PlayerAvatar avatar={m.avatar} size={20} />
+                <span>{m.name} (ไม่เคย)</span>
               </span>
             ))}
           </div>
@@ -143,7 +153,7 @@ export const RoomNeverHaveIEverGame: React.FC = () => {
       <NativeDialog
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
-        title="✨ เพิ่มประโยค 'ฉันไม่เคย...'"
+        title="เพิ่มประโยค 'ฉันไม่เคย...'"
       >
         <form onSubmit={handleAddCustom} style={{ display: 'grid', gap: '0.85rem' }}>
           <div className="pill-group">
@@ -155,7 +165,7 @@ export const RoomNeverHaveIEverGame: React.FC = () => {
                 aria-pressed={newCat === cat.id}
                 onClick={() => setNewCat(cat.id as Exclude<NeverCategory, 'all'>)}
               >
-                {cat.emoji} {cat.label}
+                {cat.label}
               </button>
             ))}
           </div>

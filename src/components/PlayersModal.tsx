@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2, Trophy } from 'lucide-react';
 import { PLAYER_AVATARS, useParty } from '../context/PartyContext';
+import { PlayerAvatar, PunishmentIcon } from './PartyGraphics';
 import { NativeDialog } from './NativeDialog';
 import { soundEngine } from '../utils/sound';
 
@@ -12,12 +13,12 @@ interface PlayersModalProps {
 export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => {
   const {
     players,
+    punishment,
     addPlayer,
     removePlayer,
     movePlayer,
     incrementPenalty,
     resetPenalties,
-    activePunishmentEmoji,
   } = useParty();
 
   const [name, setName] = useState('');
@@ -38,7 +39,7 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
     <NativeDialog
       open={open}
       onClose={onClose}
-      title={`👥 สมาชิกในวง (${players.length} คน)`}
+      title={`สมาชิกในวง (${players.length} คน)`}
       footer={
         <>
           <button
@@ -49,8 +50,8 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
               resetPenalties();
             }}
           >
-            <RotateCcw size={16} aria-hidden="true" />
-            รีเซ็ตยอดโดนลงโทษ
+            <RotateCcw size={15} aria-hidden="true" />
+            รีเซ็ตยอด
           </button>
           <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
             เสร็จสิ้น
@@ -58,9 +59,9 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
         </>
       }
     >
-      <p style={{ marginTop: 0, color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-        เรียงลำดับตามที่นั่งรอบวงได้เลย! เกมไพ่โอฮาน่าจะรู้ทันทีว่าใครนั่ง <strong>ซ้าย (ไพ่ 4)</strong> และ{' '}
-        <strong>ขวา (ไพ่ 6)</strong> ของคนเปิดไพ่
+      <p style={{ marginTop: 0, color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+        เรียงลำดับตามที่นั่งรอบวงได้เลย เกมไพ่วงแตกจะรู้ทันทีว่าใครนั่ง <strong>ซ้าย (ไพ่ 4)</strong> และ{' '}
+        <strong>ขวา (ไพ่ 6)</strong>
       </p>
 
       {topVictim && topVictim.penalties > 0 ? (
@@ -68,24 +69,28 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '0.65rem',
-            padding: '0.7rem 0.9rem',
+            gap: '0.6rem',
+            padding: '0.65rem 0.85rem',
             borderRadius: 'var(--radius-md)',
             background: 'var(--accent-amber-soft)',
             border: '1px solid rgba(255, 183, 3, 0.45)',
-            marginBlockEnd: '1rem',
+            marginBlockEnd: '0.9rem',
+            fontSize: '0.88rem',
           }}
         >
-          <Trophy size={20} color="#ffb703" aria-hidden="true" />
-          <div style={{ fontSize: '0.9rem' }}>
-            <strong>แชมป์โดนหนักสุดคืนนี้:</strong> {topVictim.avatar} {topVictim.name} (
-            {topVictim.penalties} ครั้ง {activePunishmentEmoji})
-          </div>
+          <Trophy size={18} color="#ffb703" aria-hidden="true" />
+          <span className="inline-player-tag">
+            <strong>แชมป์คืนนี้:</strong>
+            <PlayerAvatar avatar={topVictim.avatar} size={22} />
+            <span>
+              {topVictim.name} ({topVictim.penalties} ครั้ง)
+            </span>
+          </span>
         </div>
       ) : null}
 
-      <form onSubmit={handleAdd} style={{ marginBlockEnd: '1rem' }}>
-        <div className="field-row" style={{ marginBlockEnd: '0.6rem' }}>
+      <form onSubmit={handleAdd} style={{ marginBlockEnd: '0.9rem', display: 'grid', gap: '0.6rem' }}>
+        <div className="field-row">
           <input
             type="text"
             className="text-input"
@@ -101,23 +106,23 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
           </button>
         </div>
 
-        <div className="pill-group" role="group" aria-label="เลือกไอคอนผู้เล่น">
-          {PLAYER_AVATARS.map((emoji) => (
+        <div className="pill-scroll" role="group" aria-label="เลือกสัญลักษณ์ผู้เล่น">
+          {PLAYER_AVATARS.map((id) => (
             <button
-              key={emoji}
+              key={id}
               type="button"
-              className={`filter-pill ${selectedAvatar === emoji ? 'is-active' : ''}`}
-              aria-pressed={selectedAvatar === emoji}
-              style={{ minBlockSize: '2rem', paddingInline: '0.55rem' }}
-              onClick={() => setSelectedAvatar(emoji)}
+              className={`avatar-pick-btn ${selectedAvatar === id ? 'is-active' : ''}`}
+              aria-pressed={selectedAvatar === id}
+              aria-label={`เลือกไอคอน ${id}`}
+              onClick={() => setSelectedAvatar(id)}
             >
-              {emoji}
+              <PlayerAvatar avatar={id} size={28} />
             </button>
           ))}
         </div>
       </form>
 
-      <div className="scrollable-panel" style={{ display: 'grid', gap: '0.5rem' }}>
+      <div className="scrollable-panel" style={{ display: 'grid', gap: '0.45rem' }}>
         {players.map((player, idx) => (
           <div
             key={player.id}
@@ -125,26 +130,18 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: '0.5rem',
-              padding: '0.55rem 0.75rem',
+              gap: '0.45rem',
+              padding: '0.5rem 0.7rem',
               borderRadius: 'var(--radius-md)',
               background: 'var(--bg-surface)',
               border: '1px solid var(--border-subtle)',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minInlineSize: 0 }}>
-              <span
-                style={{
-                  fontSize: '0.78rem',
-                  color: 'var(--text-muted)',
-                  minInlineSize: '1.25rem',
-                }}
-              >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minInlineSize: 0 }}>
+              <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', minInlineSize: '1.2rem' }}>
                 #{idx + 1}
               </span>
-              <span style={{ fontSize: '1.3rem' }} aria-hidden="true">
-                {player.avatar}
-              </span>
+              <PlayerAvatar avatar={player.avatar} size={28} />
               <span
                 style={{
                   fontFamily: 'var(--font-display)',
@@ -158,21 +155,21 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
               </span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexShrink: 0 }}>
               <button
                 type="button"
                 className="penalty-player-btn"
-                style={{ minBlockSize: '2rem', padding: '0.15rem 0.55rem' }}
+                style={{ minBlockSize: '2rem', padding: '0.15rem 0.5rem' }}
                 title="เพิ่มยอดโดนลงโทษ"
                 onClick={() => incrementPenalty(player.id, 1)}
               >
-                <span>{activePunishmentEmoji}</span>
+                <PunishmentIcon preset={punishment.preset} size={14} />
                 <span className="penalty-count">{player.penalties}</span>
               </button>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
-                style={{ paddingInline: '0.4rem' }}
+                style={{ paddingInline: '0.35rem' }}
                 disabled={idx === 0}
                 aria-label={`เลื่อน ${player.name} ขึ้น`}
                 onClick={() => movePlayer(idx, -1)}
@@ -182,7 +179,7 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
-                style={{ paddingInline: '0.4rem' }}
+                style={{ paddingInline: '0.35rem' }}
                 disabled={idx === players.length - 1}
                 aria-label={`เลื่อน ${player.name} ลง`}
                 onClick={() => movePlayer(idx, 1)}
@@ -192,7 +189,7 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
-                style={{ paddingInline: '0.4rem', color: '#ff80ab' }}
+                style={{ paddingInline: '0.35rem', color: '#ff80ab' }}
                 disabled={players.length <= 2}
                 aria-label={`ลบ ${player.name}`}
                 onClick={() => removePlayer(player.id)}
