@@ -1,0 +1,20 @@
+{
+  "name": "WONG TAEK วงแตก — รวม 7 เกมปาร์ตี้เล่นบนมือถือ",
+  "short_name": "วงแตก",
+  "description": "รวม 7 เกมปาร์ตี้ภาษาไทยเล่นฟรีบนมือถือ พร้อมโหมดห้องออนไลน์ 4 หลักซิงก์สดทุกเครื่อง",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0816",
+  "theme_color": "#0b0816",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "/art/brand-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

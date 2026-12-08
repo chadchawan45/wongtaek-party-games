@@ -1418,15 +1418,31 @@ dialog.party-dialog::backdrop {
   border-color: transparent;
 }
 
+.hub-footer-wrap {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+  padding-block: 0.85rem 0.25rem;
+  border-block-start: 1px solid rgba(255, 255, 255, 0.08);
+  margin-block-start: 0.45rem;
+}
+
 .hub-footer {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
   flex-wrap: wrap;
-  padding-block: 0.85rem 0.25rem;
   font-size: 0.8rem;
   color: var(--text-muted);
+}
+
+.hub-footer-copy {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  opacity: 0.78;
+  text-align: center;
 }
 
 .footer-link-btn {

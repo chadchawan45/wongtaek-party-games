@@ -193,19 +193,28 @@ export const GameHub: React.FC<GameHubProps> = ({
       </ul>
       <AdSlot slot={(import.meta.env.VITE_ADSENSE_SLOT_HOME as string | undefined) ?? ''} />
 
-      {/* Minimal SEO & Policy Footer */}
-      <footer className="hub-footer" aria-label="ลิงก์ข้อมูลเว็บไซต์">
-        <button type="button" className="footer-link-btn" onClick={() => onOpenInfoPage('guide')}>
-          วิธีเล่น &amp; กติกา
-        </button>
-        <span aria-hidden="true">·</span>
-        <button type="button" className="footer-link-btn" onClick={() => onOpenInfoPage('privacy')}>
-          ความเป็นส่วนตัว
-        </button>
-        <span aria-hidden="true">·</span>
-        <button type="button" className="footer-link-btn" onClick={() => onOpenInfoPage('about')}>
-          เกี่ยวกับเรา
-        </button>
+      {/* Official Site Footer */}
+      <footer className="hub-footer-wrap" aria-label="ลิงก์ข้อมูลเว็บไซต์">
+        <div className="hub-footer">
+          <button type="button" className="footer-link-btn" onClick={() => onOpenInfoPage('guide')}>
+            วิธีเล่น &amp; กติกา
+          </button>
+          <span aria-hidden="true">·</span>
+          <button type="button" className="footer-link-btn" onClick={() => onOpenInfoPage('privacy')}>
+            ความเป็นส่วนตัว
+          </button>
+          <span aria-hidden="true">·</span>
+          <button type="button" className="footer-link-btn" onClick={() => onOpenInfoPage('terms')}>
+            ข้อกำหนดการใช้งาน
+          </button>
+          <span aria-hidden="true">·</span>
+          <button type="button" className="footer-link-btn" onClick={() => onOpenInfoPage('about')}>
+            เกี่ยวกับเรา
+          </button>
+        </div>
+        <p className="hub-footer-copy">
+          © 2026 WONG TAEK (วงแตก) · เพื่อความบันเทิงเท่านั้น โปรดสังสรรค์อย่างรับผิดชอบ
+        </p>
       </footer>
     </div>
   );

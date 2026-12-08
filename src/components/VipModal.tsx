@@ -157,7 +157,7 @@ export const VipModal: React.FC<VipModalProps> = ({ onOpenVipStore }) => {
               style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}
               onClick={deactivateVip}
             >
-              สลับกลับโหมดฟรี (สำหรับทดสอบ)
+              ออกจากสิทธิ์ VIP บนเครื่องนี้
             </button>
           </div>
         ) : (

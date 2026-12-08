@@ -67,6 +67,21 @@ function buildPrivacyHtml(): string {
 </main>`;
 }
 
+function buildTermsHtml(): string {
+  return `
+<main style="max-width:680px;margin:0 auto;padding:24px 16px;font-family:'IBM Plex Sans Thai',sans-serif;color:#f6f3ff;background:#0b0816;line-height:1.7">
+  <h1 style="color:#ffd166">ข้อกำหนดการใช้งาน (Terms of Service) — WONG TAEK วงแตก</h1>
+  <p>เกมทั้งหมดบนเว็บไซต์ WONG TAEK (วงแตก) จัดทำขึ้นเพื่อความบันเทิงเท่านั้น โปรดสังสรรค์อย่างรับผิดชอบและปฏิบัติตามกฎหมาย</p>
+  <h2 style="color:#ffd166">เงื่อนไขแพ็กเกจ VIP</h2>
+  <p>รหัส VIP สามารถย้ายเครื่องได้ตลอดเวลาโดยใช้งานพร้อมกันได้ทีละ 1 เครื่อง เมื่อกรอกรหัสบนเครื่องใหม่ เครื่องเดิมจะถูกตัดสิทธิ์อัตโนมัติ แพ็กเกจแบบจำกัดวันจะนับเวลาตั้งแต่เปิดใช้งานครั้งแรก</p>
+  <nav style="margin-top:20px;display:flex;gap:16px;flex-wrap:wrap">
+    <a href="/" style="color:#ffd166">กลับหน้าแรก</a>
+    <a href="/privacy" style="color:#ffd166">นโยบายความเป็นส่วนตัว</a>
+    <a href="/about" style="color:#ffd166">เกี่ยวกับเรา</a>
+  </nav>
+</main>`;
+}
+
 function buildAboutHtml(): string {
   return `
 <main style="max-width:680px;margin:0 auto;padding:24px 16px;font-family:'IBM Plex Sans Thai',sans-serif;color:#f6f3ff;background:#0b0816;line-height:1.7">
@@ -110,6 +125,13 @@ const ROUTE_META: Record<string, RouteSeoMeta> = {
       'นโยบายความเป็นส่วนตัว การจัดเก็บข้อมูล Local Storage ห้องออนไลน์ชั่วคราว และการใช้งานคุกกี้ของเว็บไซต์ WONG TAEK วงแตก',
     canonicalPath: '/privacy',
     bodyHtml: buildPrivacyHtml(),
+  },
+  '/terms': {
+    title: 'ข้อกำหนดการใช้งาน (Terms of Service) | WONG TAEK วงแตก',
+    description:
+      'ข้อกำหนดการใช้งาน เงื่อนไขแพ็กเกจ VIP 1 เครื่องพร้อมกัน นโยบายการคืนเงิน และการเล่นอย่างรับผิดชอบของ WONG TAEK วงแตก',
+    canonicalPath: '/terms',
+    bodyHtml: buildTermsHtml(),
   },
   '/about': {
     title: 'เกี่ยวกับเรา | WONG TAEK วงแตก — รวม 7 เกมปาร์ตี้เล่นบนมือถือ',

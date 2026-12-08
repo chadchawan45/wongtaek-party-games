@@ -41,6 +41,7 @@ function readInfoPageFromPath(): InfoPageId | null {
     const p = window.location.pathname.replace(/\/+$/, '');
     if (p === '/guide') return 'guide';
     if (p === '/privacy') return 'privacy';
+    if (p === '/terms') return 'terms';
     if (p === '/about') return 'about';
   } catch {
     // Ignore

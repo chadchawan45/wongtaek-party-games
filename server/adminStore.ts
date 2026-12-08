@@ -35,6 +35,7 @@ interface PersistedAdminState {
   usedSlipRefs: string[];
   prompts: AdminPromptRecord[];
   redemptions: VipRedemptionLog[];
+  seededInitialCodes?: boolean;
 }
 
 function createInitialConfig(): SiteConfig {
@@ -61,11 +62,20 @@ function createInitialPaymentSecrets(): PaymentSecretsConfig {
 }
 
 function getEnvSeedCodes(): string[] {
-  const raw = process.env.VIP_CODES ?? 'WONGTAEKVIP';
-  return raw
-    .split(',')
-    .map((s) => s.trim().toUpperCase())
-    .filter(Boolean);
+  // If VIP_CODES is explicitly set to empty or NONE, do not seed any default promo code
+  if (process.env.VIP_CODES !== undefined) {
+    const trimmed = process.env.VIP_CODES.trim();
+    if (!trimmed || trimmed.toUpperCase() === 'NONE') return [];
+    return trimmed
+      .split(',')
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean);
+  }
+  // In production once ADMIN_PASSWORD is set, avoid auto-seeding a guessable default code
+  if (process.env.ADMIN_PASSWORD?.trim()) {
+    return [];
+  }
+  return ['WONGTAEKVIP'];
 }
 
 function clampInt(val: unknown, fallback: number, min: number, max: number): number {
@@ -127,6 +137,7 @@ export class AdminStore {
       usedSlipRefs: [],
       prompts: [],
       redemptions: [],
+      seededInitialCodes: false,
     };
     this.loadLocalFileSync();
     this.ensureSeedCodes();
@@ -269,12 +280,18 @@ export class AdminStore {
     if (Array.isArray(parsed.redemptions)) {
       this.state.redemptions = parsed.redemptions.slice(0, 100);
     }
+    if (typeof parsed.seededInitialCodes === 'boolean') {
+      this.state.seededInitialCodes = parsed.seededInitialCodes;
+    } else if (Array.isArray(parsed.vipCodes) && parsed.vipCodes.length > 0) {
+      this.state.seededInitialCodes = true;
+    }
   }
 
   private ensureSeedCodes(): void {
+    if (this.state.seededInitialCodes) return;
     const now = new Date().toISOString();
-    let changed = false;
-    for (const code of getEnvSeedCodes()) {
+    const seedCodes = getEnvSeedCodes();
+    for (const code of seedCodes) {
       if (!this.state.vipCodes.some((c) => c.code === code)) {
         this.state.vipCodes.push({
           code,
@@ -285,13 +302,17 @@ export class AdminStore {
           active: true,
           durationDays: null,
           expiresAt: null,
+          activatedAt: null,
+          activatedExpiresAt: null,
+          activeSessionToken: null,
+          transferCount: 0,
           createdAt: now,
           lastUsedAt: null,
         });
-        changed = true;
       }
     }
-    if (changed && this.mode === 'file') {
+    this.state.seededInitialCodes = true;
+    if (seedCodes.length > 0 && this.mode === 'file') {
       this.schedulePersist();
     }
   }
