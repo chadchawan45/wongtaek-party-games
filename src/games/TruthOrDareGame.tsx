@@ -3,6 +3,7 @@ import {
   Check,
   Dices,
   Flame,
+  Lock,
   MessageCircleQuestion,
   Plus,
   RefreshCw,
@@ -16,6 +17,7 @@ import type { HeatLevel, TruthOrDarePrompt } from '../types/party';
 import { createId, pickRandom } from '../utils/shuffle';
 import { soundEngine } from '../utils/sound';
 import { useParty } from '../context/PartyContext';
+import { useVip } from '../context/VipContext';
 import { PlayerAvatar } from '../components/PartyGraphics';
 import { NativeDialog } from '../components/NativeDialog';
 import { PenaltyQuickBar } from '../components/PenaltyQuickBar';
@@ -44,6 +46,7 @@ const HeatIcon: React.FC<{ level: HeatLevel; size?: number }> = ({ level, size =
 
 export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
   const { players, incrementPenalty } = useParty();
+  const { isVip, openVipModal } = useVip();
 
   const [selectedLevels, setSelectedLevels] = useState<HeatLevel[]>(['chill', 'party']);
   const [turnMode, setTurnMode] = useState<'random' | 'circle'>('random');
@@ -67,6 +70,11 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
   const currentPlayer = players[playerIndex % Math.max(1, players.length)];
 
   const toggleLevel = (lvl: HeatLevel) => {
+    if (lvl === 'spicy' && !isVip) {
+      soundEngine.playTap();
+      openVipModal('ปลดล็อกโหมดแซ่บ 18+ เพื่อเข้าถึงคำถามและคำท้าสุดเดือดครบทุกข้อ!');
+      return;
+    }
     soundEngine.playTap();
     setSelectedLevels((prev) => {
       if (prev.includes(lvl)) {
@@ -204,6 +212,7 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
             >
               <HeatIcon level={lvl} />
               <span>{meta.label}</span>
+              {lvl === 'spicy' && !isVip ? <Lock size={12} aria-label="สำหรับ VIP" /> : null}
             </button>
           );
         })}

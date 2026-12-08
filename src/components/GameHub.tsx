@@ -1,8 +1,10 @@
 import React from 'react';
 import { ChevronRight, Crown, Users } from 'lucide-react';
 import type { GameId } from '../types/party';
+import type { InfoPageId } from './InfoPages';
 import { useParty } from '../context/PartyContext';
 import { PunishmentIcon } from './PartyGraphics';
+import { AdSlot } from './AdSlot';
 import { soundEngine } from '../utils/sound';
 
 interface GameHubProps {
@@ -10,6 +12,7 @@ interface GameHubProps {
   onOpenPlayers: () => void;
   onOpenPunishment: () => void;
   onOpenRoomMode: () => void;
+  onOpenInfoPage: (page: InfoPageId) => void;
 }
 
 interface GameTileItem {
@@ -70,6 +73,7 @@ export const GameHub: React.FC<GameHubProps> = ({
   onOpenPlayers,
   onOpenPunishment,
   onOpenRoomMode,
+  onOpenInfoPage,
 }) => {
   const { players, punishment, activePunishmentText } = useParty();
 
@@ -178,6 +182,22 @@ export const GameHub: React.FC<GameHubProps> = ({
           </li>
         ))}
       </ul>
+      <AdSlot slot={(import.meta.env.VITE_ADSENSE_SLOT_HOME as string | undefined) ?? ''} />
+
+      {/* Minimal SEO & Policy Footer */}
+      <footer className="hub-footer" aria-label="ลิงก์ข้อมูลเว็บไซต์">
+        <button type="button" className="footer-link-btn" onClick={() => onOpenInfoPage('guide')}>
+          วิธีเล่น &amp; กติกา
+        </button>
+        <span aria-hidden="true">·</span>
+        <button type="button" className="footer-link-btn" onClick={() => onOpenInfoPage('privacy')}>
+          ความเป็นส่วนตัว
+        </button>
+        <span aria-hidden="true">·</span>
+        <button type="button" className="footer-link-btn" onClick={() => onOpenInfoPage('about')}>
+          เกี่ยวกับเรา
+        </button>
+      </footer>
     </div>
   );
 };

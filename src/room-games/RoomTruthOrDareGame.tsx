@@ -4,6 +4,7 @@ import {
   Check,
   Dices,
   Flame,
+  Lock,
   MessageCircleQuestion,
   Plus,
   Shuffle,
@@ -14,6 +15,7 @@ import {
 import { HEAT_LEVEL_META } from '../data/truthOrDareData';
 import type { HeatLevel } from '../types/party';
 import { useRoom } from '../context/RoomContext';
+import { useVip } from '../context/VipContext';
 import { PlayerAvatar } from '../components/PartyGraphics';
 import { soundEngine } from '../utils/sound';
 import { NativeDialog } from '../components/NativeDialog';
@@ -27,6 +29,7 @@ const HeatIcon: React.FC<{ level: HeatLevel; size?: number }> = ({ level, size =
 
 export const RoomTruthOrDareGame: React.FC = () => {
   const { room, memberId, isHost, sendAction } = useRoom();
+  const { isVip, openVipModal } = useVip();
 
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [newType, setNewType] = useState<'truth' | 'dare'>('dare');
@@ -117,9 +120,17 @@ export const RoomTruthOrDareGame: React.FC = () => {
               disabled={!isHost}
               className={`filter-pill ${active ? 'is-active' : ''}`}
               aria-pressed={active}
-              onClick={() => sendAction({ type: 'tod_toggle_level', level: lvl })}
+              onClick={() => {
+                if (lvl === 'spicy' && !isVip) {
+                  soundEngine.playTap();
+                  openVipModal('ปลดล็อกโหมดแซ่บ 18+ เพื่อเปิดเล่นกับเพื่อนทั้งห้อง!');
+                  return;
+                }
+                sendAction({ type: 'tod_toggle_level', level: lvl });
+              }}
             >
               <HeatIcon level={lvl} /> {meta.label}
+              {lvl === 'spicy' && !isVip ? <Lock size={12} aria-label="สำหรับ VIP" /> : null}
             </button>
           );
         })}

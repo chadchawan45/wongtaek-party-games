@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronRight, Plus, Shuffle } from 'lucide-react';
+import { ChevronRight, Lock, Plus, Shuffle } from 'lucide-react';
 import { DEFAULT_NEVER_PROMPTS, NEVER_CATEGORIES } from '../data/neverHaveIEverData';
 import type { NeverCategory, NeverPrompt } from '../types/party';
 import { createId, shuffleArray } from '../utils/shuffle';
 import { soundEngine } from '../utils/sound';
+import { useVip } from '../context/VipContext';
 import { NativeDialog } from '../components/NativeDialog';
 import { PenaltyQuickBar } from '../components/PenaltyQuickBar';
 
@@ -24,6 +25,7 @@ function loadCustomNever(): NeverPrompt[] {
 }
 
 export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
+  const { isVip, openVipModal } = useVip();
   const [category, setCategory] = useState<NeverCategory>('all');
   const [customPrompts, setCustomPrompts] = useState<NeverPrompt[]>(() => loadCustomNever());
   const [deck, setDeck] = useState<NeverPrompt[]>(() =>
@@ -41,6 +43,11 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
   );
 
   const handleChangeCategory = (nextCat: NeverCategory) => {
+    if (nextCat === 'spicy' && !isVip) {
+      soundEngine.playTap();
+      openVipModal('ปลดล็อกหมวดแซ่บ 18+ ด้วยแพ็ก VIP วงแตก!');
+      return;
+    }
     soundEngine.playTap();
     setCategory(nextCat);
     const filtered =
@@ -134,6 +141,7 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
             onClick={() => handleChangeCategory(cat.id)}
           >
             {cat.label}
+            {cat.id === 'spicy' && !isVip ? <Lock size={12} aria-label="สำหรับ VIP" /> : null}
           </button>
         ))}
       </div>

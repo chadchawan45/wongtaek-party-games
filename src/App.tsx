@@ -1,16 +1,21 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Scale, Users, Volume2, VolumeX } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, Crown, Users, Volume2, VolumeX } from 'lucide-react';
 import { useParty } from './context/PartyContext';
 import { PartyProvider } from './context/PartyProvider';
 import { useRoom } from './context/RoomContext';
 import { RoomProvider } from './context/RoomProvider';
+import { useVip } from './context/VipContext';
+import { VipProvider } from './context/VipProvider';
 import type { GameId } from './types/party';
 import { GameHub } from './components/GameHub';
+import { InfoPages, type InfoPageId } from './components/InfoPages';
 import { PlayersModal } from './components/PlayersModal';
 import { PunishmentModal } from './components/PunishmentModal';
 import { PunishmentIcon } from './components/PartyGraphics';
 import { RoomGate } from './components/RoomGate';
 import { RoomShell } from './components/RoomShell';
+import { ShareButton } from './components/ShareButton';
+import { VipModal } from './components/VipModal';
 import { OhanaGame } from './games/OhanaGame';
 import { SpyfallGame } from './games/SpyfallGame';
 import { TruthOrDareGame } from './games/TruthOrDareGame';
@@ -29,11 +34,25 @@ function readRoomCodeFromUrl(): string {
   }
 }
 
+function readInfoPageFromPath(): InfoPageId | null {
+  try {
+    const p = window.location.pathname.replace(/\/+$/, '');
+    if (p === '/guide') return 'guide';
+    if (p === '/privacy') return 'privacy';
+    if (p === '/about') return 'about';
+  } catch {
+    // Ignore
+  }
+  return null;
+}
+
 const PartyAppShell: React.FC = () => {
   const { soundEnabled, toggleSound, punishment, players } = useParty();
   const { room } = useRoom();
+  const { isVip, openVipModal } = useVip();
 
   const [initialUrlCode] = useState<string>(() => readRoomCodeFromUrl());
+  const [infoPage, setInfoPage] = useState<InfoPageId | null>(() => readInfoPageFromPath());
   const [viewMode, setViewMode] = useState<'local' | 'room-gate'>(() =>
     readRoomCodeFromUrl() ? 'room-gate' : 'local'
   );
@@ -41,23 +60,54 @@ const PartyAppShell: React.FC = () => {
   const [playersModalOpen, setPlayersModalOpen] = useState(false);
   const [punishmentModalOpen, setPunishmentModalOpen] = useState(false);
 
+  useEffect(() => {
+    const onPopState = () => {
+      setInfoPage(readInfoPageFromPath());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const inActiveRoom = Boolean(room);
-  const isAtHome = !inActiveRoom && viewMode === 'local' && activeGame === 'hub';
+  const isAtHome = !inActiveRoom && !infoPage && viewMode === 'local' && activeGame === 'hub';
+
+  const setUrlPath = (path: string) => {
+    try {
+      if (window.location.pathname !== path) {
+        window.history.pushState(null, '', path);
+      }
+    } catch {
+      // Ignore history errors
+    }
+  };
 
   const goHome = () => {
+    setInfoPage(null);
     setViewMode('local');
     setActiveGame('hub');
+    setUrlPath('/');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openInfoPage = (page: InfoPageId) => {
+    setInfoPage(page);
+    setViewMode('local');
+    setUrlPath(`/${page}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const openGame = (id: GameId) => {
+    setInfoPage(null);
     setViewMode('local');
     setActiveGame(id);
+    setUrlPath('/');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const openRoomMode = () => {
+    setInfoPage(null);
     setViewMode('room-gate');
+    setUrlPath('/');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -102,7 +152,7 @@ const PartyAppShell: React.FC = () => {
           )}
 
           <nav className="nav-controls" aria-label="ตั้งค่าด่วน">
-            {!inActiveRoom && !isAtHome && viewMode === 'local' ? (
+            {!inActiveRoom && !isAtHome && !infoPage && viewMode === 'local' ? (
               <>
                 <button
                   type="button"
@@ -132,18 +182,20 @@ const PartyAppShell: React.FC = () => {
             ) : null}
 
             {isAtHome ? (
-              <button
-                type="button"
-                className="nav-pill icon-only"
-                onClick={() => {
-                  soundEngine.playTap();
-                  setPunishmentModalOpen(true);
-                }}
-                aria-label="ตั้งค่าบทลงโทษและกฎ"
-                title="ตั้งค่าบทลงโทษ"
-              >
-                <Scale size={17} aria-hidden="true" />
-              </button>
+              <>
+                <button
+                  type="button"
+                  className={`nav-pill vip-nav-pill ${isVip ? 'is-vip' : ''}`}
+                  onClick={() => {
+                    soundEngine.playTap();
+                    openVipModal();
+                  }}
+                >
+                  <Crown size={15} aria-hidden="true" />
+                  <span>{isVip ? 'VIP' : 'VIP'}</span>
+                </button>
+                <ShareButton compact />
+              </>
             ) : null}
 
             <button
@@ -166,6 +218,8 @@ const PartyAppShell: React.FC = () => {
       <main className="main-stage">
         {inActiveRoom ? (
           <RoomShell />
+        ) : infoPage ? (
+          <InfoPages page={infoPage} onNavigate={openInfoPage} onStartPlay={goHome} />
         ) : viewMode === 'room-gate' ? (
           <RoomGate initialRoomCode={initialUrlCode} onBack={goHome} />
         ) : (
@@ -176,6 +230,7 @@ const PartyAppShell: React.FC = () => {
                 onOpenPlayers={() => setPlayersModalOpen(true)}
                 onOpenPunishment={() => setPunishmentModalOpen(true)}
                 onOpenRoomMode={openRoomMode}
+                onOpenInfoPage={openInfoPage}
               />
             ) : null}
             {activeGame === 'ohana' ? <OhanaGame onBack={goHome} /> : null}
@@ -191,17 +246,20 @@ const PartyAppShell: React.FC = () => {
 
       <PlayersModal open={playersModalOpen} onClose={() => setPlayersModalOpen(false)} />
       <PunishmentModal open={punishmentModalOpen} onClose={() => setPunishmentModalOpen(false)} />
+      <VipModal />
     </div>
   );
 };
 
 export function App() {
   return (
-    <PartyProvider>
-      <RoomProvider>
-        <PartyAppShell />
-      </RoomProvider>
-    </PartyProvider>
+    <VipProvider>
+      <PartyProvider>
+        <RoomProvider>
+          <PartyAppShell />
+        </RoomProvider>
+      </PartyProvider>
+    </VipProvider>
   );
 }
 

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Check, ChevronRight, Hand, Plus, Shuffle } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Hand, Lock, Plus, Shuffle } from 'lucide-react';
 import { NEVER_CATEGORIES } from '../data/neverHaveIEverData';
 import type { NeverCategory } from '../types/party';
 import { useRoom } from '../context/RoomContext';
+import { useVip } from '../context/VipContext';
 import { PlayerAvatar } from '../components/PartyGraphics';
 import { soundEngine } from '../utils/sound';
 import { NativeDialog } from '../components/NativeDialog';
@@ -10,6 +11,7 @@ import { RoomPenaltyBar } from './RoomPenaltyBar';
 
 export const RoomNeverHaveIEverGame: React.FC = () => {
   const { room, memberId, isHost, sendAction } = useRoom();
+  const { isVip, openVipModal } = useVip();
 
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [newText, setNewText] = useState('');
@@ -85,9 +87,17 @@ export const RoomNeverHaveIEverGame: React.FC = () => {
             disabled={!isHost}
             className={`filter-pill ${nh.category === cat.id ? 'is-active' : ''}`}
             aria-pressed={nh.category === cat.id}
-            onClick={() => sendAction({ type: 'never_set_category', category: cat.id })}
+            onClick={() => {
+              if (cat.id === 'spicy' && !isVip) {
+                soundEngine.playTap();
+                openVipModal('ปลดล็อกหมวดแซ่บ 18+ เพื่อเปิดเล่นกับเพื่อนทั้งห้อง!');
+                return;
+              }
+              sendAction({ type: 'never_set_category', category: cat.id });
+            }}
           >
             {cat.label}
+            {cat.id === 'spicy' && !isVip ? <Lock size={12} aria-label="สำหรับ VIP" /> : null}
           </button>
         ))}
       </div>

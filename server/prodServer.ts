@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { getLanIpv4Addresses, RoomEngine } from './roomEngine.ts';
+import { handleVipVerifyRequest } from './vipHelper.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -37,6 +38,11 @@ const server = http.createServer((req, res) => {
         lanUrls: lanIps.map((ip) => `http://${ip}:${PORT}`),
       })
     );
+    return;
+  }
+
+  if (reqUrl.pathname === '/api/vip/verify') {
+    handleVipVerifyRequest(req, res);
     return;
   }
 

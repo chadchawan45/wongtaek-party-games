@@ -3,6 +3,7 @@ import type { Duplex } from 'node:stream';
 import type { Plugin } from 'vite';
 import { WebSocketServer } from 'ws';
 import { getLanIpv4Addresses, RoomEngine } from './roomEngine.ts';
+import { handleVipVerifyRequest } from './vipHelper.ts';
 
 function attachRoomServer(httpServer: HttpServer | null, portFallback: number) {
   if (!httpServer) return;
@@ -49,12 +50,18 @@ export function roomServerPlugin(): Plugin {
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify(getNetInfo ? getNetInfo(req) : { lanUrls: [] }));
       });
+      server.middlewares.use('/api/vip/verify', (req, res) => {
+        handleVipVerifyRequest(req, res);
+      });
     },
     configurePreviewServer(server) {
       const getNetInfo = attachRoomServer(server.httpServer as HttpServer | null, 4173);
       server.middlewares.use('/api/network-info', (req, res) => {
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify(getNetInfo ? getNetInfo(req) : { lanUrls: [] }));
+      });
+      server.middlewares.use('/api/vip/verify', (req, res) => {
+        handleVipVerifyRequest(req, res);
       });
     },
   };
