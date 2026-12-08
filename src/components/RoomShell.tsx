@@ -165,7 +165,9 @@ export const RoomShell: React.FC = () => {
                   fontSize: '0.8rem',
                 }}
               >
-                <span>ห้องฟรี: สูงสุด 5 คน · 20 คำถาม/รอบ</span>
+                <span>
+                  ห้องฟรี: สูงสุด {room.maxMembers} คน · {room.questionLimit} คำถาม/รอบ
+                </span>
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"

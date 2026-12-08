@@ -3,10 +3,12 @@ import type { Duplex } from 'node:stream';
 import type { Plugin } from 'vite';
 import { WebSocketServer } from 'ws';
 import { getLanIpv4Addresses, RoomEngine } from './roomEngine.ts';
-import { handleVipVerifyRequest } from './vipHelper.ts';
+import { adminStore } from './adminStore.ts';
+import { handleBackendApi } from './adminApi.ts';
 
 function attachRoomServer(httpServer: HttpServer | null, portFallback: number) {
-  if (!httpServer) return;
+  if (!httpServer) return null;
+  void adminStore.ready();
   const engine = new RoomEngine();
   const wss = new WebSocketServer({ noServer: true });
 
@@ -28,7 +30,7 @@ function attachRoomServer(httpServer: HttpServer | null, portFallback: number) {
     wss.close();
   });
 
-  return (req: IncomingMessage) => {
+  const getNetInfo = (req: IncomingMessage) => {
     const addr = httpServer.address();
     const port = typeof addr === 'object' && addr ? addr.port : portFallback;
     const hostHeader = req.headers.host ?? `localhost:${port}`;
@@ -39,29 +41,37 @@ function attachRoomServer(httpServer: HttpServer | null, portFallback: number) {
       lanUrls: lanIps.map((ip) => `http://${ip}:${port}`),
     };
   };
+
+  return { engine, getNetInfo };
 }
 
 export function roomServerPlugin(): Plugin {
   return {
     name: 'wongtaek-room-ws',
     configureServer(server) {
-      const getNetInfo = attachRoomServer(server.httpServer as HttpServer | null, 5173);
+      const attached = attachRoomServer(server.httpServer as HttpServer | null, 5173);
       server.middlewares.use('/api/network-info', (req, res) => {
         res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify(getNetInfo ? getNetInfo(req) : { lanUrls: [] }));
+        res.end(JSON.stringify(attached ? attached.getNetInfo(req) : { lanUrls: [] }));
       });
-      server.middlewares.use('/api/vip/verify', (req, res) => {
-        handleVipVerifyRequest(req, res);
+      server.middlewares.use((req, res, next) => {
+        if (attached && handleBackendApi(req, res, attached.engine)) {
+          return;
+        }
+        next();
       });
     },
     configurePreviewServer(server) {
-      const getNetInfo = attachRoomServer(server.httpServer as HttpServer | null, 4173);
+      const attached = attachRoomServer(server.httpServer as HttpServer | null, 4173);
       server.middlewares.use('/api/network-info', (req, res) => {
         res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify(getNetInfo ? getNetInfo(req) : { lanUrls: [] }));
+        res.end(JSON.stringify(attached ? attached.getNetInfo(req) : { lanUrls: [] }));
       });
-      server.middlewares.use('/api/vip/verify', (req, res) => {
-        handleVipVerifyRequest(req, res);
+      server.middlewares.use((req, res, next) => {
+        if (attached && handleBackendApi(req, res, attached.engine)) {
+          return;
+        }
+        next();
       });
     },
   };

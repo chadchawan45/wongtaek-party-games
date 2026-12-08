@@ -18,7 +18,10 @@ const SUPPORT_CONTACT =
   (import.meta.env.VITE_SUPPORT_CONTACT as string | undefined) ?? 'LINE / ช่องทางติดต่อผู้ดูแลเว็บ';
 
 export const VipModal: React.FC = () => {
-  const { isVip, vipModalOpen, vipReason, closeVipModal, redeemCode, deactivateVip } = useVip();
+  const { isVip, vipModalOpen, vipReason, siteConfig, closeVipModal, redeemCode, deactivateVip } =
+    useVip();
+  const stripeUrl = siteConfig.stripeVipUrl.trim() || STRIPE_VIP_URL;
+  const supportContact = siteConfig.supportContact.trim() || SUPPORT_CONTACT;
   const [codeInput, setCodeInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -97,7 +100,8 @@ export const VipModal: React.FC = () => {
               {justUnlocked ? 'ปลดล็อก VIP เรียบร้อยแล้ว!' : 'สถานะของคุณ: VIP วงแตก'}
             </strong>
             <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-              ปลดล็อก 50 คำถามต่อรอบ, เพิ่มสมาชิกได้สูงสุด 16 คน และซ่อนโฆษณาทั้งหมดแล้ว ขอบคุณที่สนับสนุนครับ!
+              ปลดล็อก {siteConfig.vipQuestionLimit} คำถามต่อรอบ, เพิ่มสมาชิกได้สูงสุด{' '}
+              {siteConfig.vipMaxPlayers} คน และซ่อนโฆษณาทั้งหมดแล้ว ขอบคุณที่สนับสนุนครับ!
             </p>
             <button
               type="button"
@@ -122,18 +126,39 @@ export const VipModal: React.FC = () => {
                 gap: '0.6rem',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, color: '#ffd166' }}>
-                <Crown size={17} aria-hidden="true" />
-                <span>สิทธิพิเศษสมาชิก VIP</span>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.45rem',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, color: '#ffd166' }}>
+                  <Crown size={17} aria-hidden="true" />
+                  <span>สิทธิพิเศษสมาชิก VIP</span>
+                </span>
+                {siteConfig.vipPriceText ? (
+                  <span className="rule-chip rule-chip-amber" style={{ fontSize: '0.78rem' }}>
+                    {siteConfig.vipPriceText}
+                  </span>
+                ) : null}
               </div>
               <ul style={{ margin: 0, paddingInlineStart: '0.1rem', listStyle: 'none', display: 'grid', gap: '0.45rem', fontSize: '0.9rem' }}>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <Layers size={15} color="#ffd166" aria-hidden="true" />
-                  <span>เพิ่มโควตาคำถามเป็น <strong>50 คำถามต่อรอบ</strong> (ฟรี 20 ข้อ)</span>
+                  <span>
+                    เพิ่มโควตาคำถามเป็น <strong>{siteConfig.vipQuestionLimit} คำถามต่อรอบ</strong>{' '}
+                    (ฟรี {siteConfig.freeQuestionLimit} ข้อ)
+                  </span>
                 </li>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <Users size={15} color="#22d3ee" aria-hidden="true" />
-                  <span>เพิ่มสมาชิกในวงและห้องออนไลน์ได้ <strong>สูงสุด 16 คน</strong> (ฟรี 5 คน)</span>
+                  <span>
+                    เพิ่มสมาชิกในวงและห้องออนไลน์ได้ <strong>สูงสุด {siteConfig.vipMaxPlayers} คน</strong>{' '}
+                    (ฟรี {siteConfig.freeMaxPlayers} คน)
+                  </span>
                 </li>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <PlusCircle size={15} color="#ff5c93" aria-hidden="true" />
@@ -147,9 +172,9 @@ export const VipModal: React.FC = () => {
             </div>
 
             {/* Automated Checkout Link (when Stripe/PromptPay link is configured) */}
-            {STRIPE_VIP_URL ? (
+            {stripeUrl ? (
               <a
-                href={STRIPE_VIP_URL}
+                href={stripeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-primary btn-lg btn-block"
@@ -170,7 +195,7 @@ export const VipModal: React.FC = () => {
                   color: 'var(--text-secondary)',
                 }}
               >
-                ติดต่อรับรหัสปลดล็อก VIP ผ่าน <strong>{SUPPORT_CONTACT}</strong> แล้วนำรหัสมากรอกด้านล่างได้เลย
+                ติดต่อรับรหัสปลดล็อก VIP ผ่าน <strong>{supportContact}</strong> แล้วนำรหัสมากรอกด้านล่างได้เลย
               </div>
             )}
 

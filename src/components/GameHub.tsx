@@ -1,8 +1,9 @@
 import React from 'react';
-import { ChevronRight, Crown, Users } from 'lucide-react';
+import { ChevronRight, Crown, Megaphone, Users } from 'lucide-react';
 import type { GameId } from '../types/party';
 import type { InfoPageId } from './InfoPages';
 import { useParty } from '../context/PartyContext';
+import { useVip } from '../context/VipContext';
 import { PunishmentIcon } from './PartyGraphics';
 import { AdSlot } from './AdSlot';
 import { soundEngine } from '../utils/sound';
@@ -76,6 +77,7 @@ export const GameHub: React.FC<GameHubProps> = ({
   onOpenInfoPage,
 }) => {
   const { players, punishment, activePunishmentText } = useParty();
+  const { siteConfig } = useVip();
 
   const launch = (id: GameId) => {
     soundEngine.playTap();
@@ -84,6 +86,13 @@ export const GameHub: React.FC<GameHubProps> = ({
 
   return (
     <div className="hub">
+      {siteConfig.announcement ? (
+        <div className="announcement-banner" role="status">
+          <Megaphone size={15} aria-hidden="true" />
+          <span>{siteConfig.announcement}</span>
+        </div>
+      ) : null}
+
       {/* Quick table setup */}
       <div className="hub-setup">
         <button type="button" className="setup-chip" onClick={onOpenPlayers}>

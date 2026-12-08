@@ -8,6 +8,7 @@ import { useVip } from './context/VipContext';
 import { VipProvider } from './context/VipProvider';
 import type { GameId } from './types/party';
 import { GameHub } from './components/GameHub';
+import { AdminDashboard } from './components/AdminDashboard';
 import { InfoPages, type InfoPageId } from './components/InfoPages';
 import { PlayersModal } from './components/PlayersModal';
 import { PunishmentModal } from './components/PunishmentModal';
@@ -46,6 +47,14 @@ function readInfoPageFromPath(): InfoPageId | null {
   return null;
 }
 
+function isAdminPath(): boolean {
+  try {
+    return window.location.pathname.replace(/\/+$/, '') === '/admin';
+  } catch {
+    return false;
+  }
+}
+
 const PartyAppShell: React.FC = () => {
   const { soundEnabled, toggleSound, punishment, players } = useParty();
   const { room } = useRoom();
@@ -53,6 +62,7 @@ const PartyAppShell: React.FC = () => {
 
   const [initialUrlCode] = useState<string>(() => readRoomCodeFromUrl());
   const [infoPage, setInfoPage] = useState<InfoPageId | null>(() => readInfoPageFromPath());
+  const [adminView, setAdminView] = useState<boolean>(() => isAdminPath());
   const [viewMode, setViewMode] = useState<'local' | 'room-gate'>(() =>
     readRoomCodeFromUrl() ? 'room-gate' : 'local'
   );
@@ -63,13 +73,15 @@ const PartyAppShell: React.FC = () => {
   useEffect(() => {
     const onPopState = () => {
       setInfoPage(readInfoPageFromPath());
+      setAdminView(isAdminPath());
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   const inActiveRoom = Boolean(room);
-  const isAtHome = !inActiveRoom && !infoPage && viewMode === 'local' && activeGame === 'hub';
+  const isAtHome =
+    !inActiveRoom && !adminView && !infoPage && viewMode === 'local' && activeGame === 'hub';
 
   const setUrlPath = (path: string) => {
     try {
@@ -82,6 +94,7 @@ const PartyAppShell: React.FC = () => {
   };
 
   const goHome = () => {
+    setAdminView(false);
     setInfoPage(null);
     setViewMode('local');
     setActiveGame('hub');
@@ -152,7 +165,7 @@ const PartyAppShell: React.FC = () => {
           )}
 
           <nav className="nav-controls" aria-label="ตั้งค่าด่วน">
-            {!inActiveRoom && !isAtHome && !infoPage && viewMode === 'local' ? (
+            {!inActiveRoom && !isAtHome && !adminView && !infoPage && viewMode === 'local' ? (
               <>
                 <button
                   type="button"
@@ -216,7 +229,9 @@ const PartyAppShell: React.FC = () => {
       </header>
 
       <main className="main-stage">
-        {inActiveRoom ? (
+        {adminView ? (
+          <AdminDashboard onBackHome={goHome} />
+        ) : inActiveRoom ? (
           <RoomShell />
         ) : infoPage ? (
           <InfoPages page={infoPage} onNavigate={openInfoPage} onStartPlay={goHome} />

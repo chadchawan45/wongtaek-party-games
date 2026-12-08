@@ -16,10 +16,10 @@ import {
 import { DEFAULT_TRUTH_OR_DARE, HEAT_LEVEL_META } from '../data/truthOrDareData';
 import type { HeatLevel, TruthOrDarePrompt } from '../types/party';
 import { createId, pickRandom } from '../utils/shuffle';
-import { buildTruthOrDarePool } from '../utils/promptQuota';
+import { buildTruthOrDarePool, mapAdminToTruthOrDare } from '../utils/promptQuota';
 import { soundEngine } from '../utils/sound';
 import { useParty } from '../context/PartyContext';
-import { FREE_QUESTION_LIMIT, useVip, VIP_QUESTION_LIMIT } from '../context/VipContext';
+import { useVip } from '../context/VipContext';
 import { PlayerAvatar } from '../components/PartyGraphics';
 import { NativeDialog } from '../components/NativeDialog';
 import { PenaltyQuickBar } from '../components/PenaltyQuickBar';
@@ -48,7 +48,7 @@ const HeatIcon: React.FC<{ level: HeatLevel; size?: number }> = ({ level, size =
 
 export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
   const { players, incrementPenalty } = useParty();
-  const { isVip, openVipModal } = useVip();
+  const { isVip, siteConfig, adminPrompts, openVipModal } = useVip();
 
   const [selectedLevels, setSelectedLevels] = useState<HeatLevel[]>(['chill', 'party']);
   const [turnMode, setTurnMode] = useState<'random' | 'circle'>('random');
@@ -60,7 +60,9 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
   const [questionsPlayed, setQuestionsPlayed] = useState(0);
   const [activePrompt, setActivePrompt] = useState<TruthOrDarePrompt | null>(null);
 
-  const questionLimit = isVip ? VIP_QUESTION_LIMIT : FREE_QUESTION_LIMIT;
+  const freeLimit = siteConfig.freeQuestionLimit;
+  const vipLimit = siteConfig.vipQuestionLimit;
+  const questionLimit = isVip ? vipLimit : freeLimit;
   const reachedLimit = questionsPlayed >= questionLimit && !activePrompt;
 
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -68,9 +70,14 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
   const [newLevel, setNewLevel] = useState<HeatLevel>('party');
   const [newText, setNewText] = useState('');
 
+  const allBuiltIn = useMemo(
+    () => [...mapAdminToTruthOrDare(adminPrompts), ...DEFAULT_TRUTH_OR_DARE],
+    [adminPrompts]
+  );
+
   const activePool = useMemo(
-    () => buildTruthOrDarePool(DEFAULT_TRUTH_OR_DARE, customPrompts, selectedLevels, isVip),
-    [customPrompts, selectedLevels, isVip]
+    () => buildTruthOrDarePool(allBuiltIn, customPrompts, selectedLevels, isVip, questionLimit),
+    [allBuiltIn, customPrompts, selectedLevels, isVip, questionLimit]
   );
 
   const currentPlayer = players[playerIndex % Math.max(1, players.length)];
@@ -114,7 +121,7 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
     if (!isReroll && questionsPlayed >= questionLimit) {
       soundEngine.playTap();
       if (!isVip) {
-        openVipModal(`โหมดฟรีเล่นได้ ${FREE_QUESTION_LIMIT} คำถามต่อรอบ — ปลดล็อก VIP เพื่อเพิ่มเป็น ${VIP_QUESTION_LIMIT} คำถาม!`);
+        openVipModal(`โหมดฟรีเล่นได้ ${freeLimit} คำถามต่อรอบ — ปลดล็อก VIP เพื่อเพิ่มเป็น ${vipLimit} คำถาม!`);
       }
       return;
     }
@@ -269,8 +276,8 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
           <>
             <h2 className="prompt-text">
               {isVip
-                ? `เล่นครบ ${VIP_QUESTION_LIMIT} คำถามแล้ว!`
-                : `ครบโควตาฟรี ${FREE_QUESTION_LIMIT} คำถามแล้ว!`}
+                ? `เล่นครบ ${vipLimit} คำถามแล้ว!`
+                : `ครบโควตาฟรี ${freeLimit} คำถามแล้ว!`}
             </h2>
             {!isVip ? (
               <button
@@ -278,11 +285,11 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
                 className="btn btn-primary btn-lg btn-block"
                 onClick={() =>
                   openVipModal(
-                    `ปลดล็อก VIP เพื่อเพิ่มโควตาจาก ${FREE_QUESTION_LIMIT} เป็น ${VIP_QUESTION_LIMIT} คำถามต่อรอบ!`
+                    `ปลดล็อก VIP เพื่อเพิ่มโควตาจาก ${freeLimit} เป็น ${vipLimit} คำถามต่อรอบ!`
                   )
                 }
               >
-                <Crown size={18} aria-hidden="true" /> ปลดล็อก VIP เล่นเพิ่มได้ถึง {VIP_QUESTION_LIMIT} ข้อ
+                <Crown size={18} aria-hidden="true" /> ปลดล็อก VIP เล่นเพิ่มได้ถึง {vipLimit} ข้อ
               </button>
             ) : null}
             <button type="button" className="btn btn-secondary btn-block" onClick={resetRound}>

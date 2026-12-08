@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, Crown, Lock, Plus, RotateCcw, Trash2, Trophy } from 'lucide-react';
 import { PLAYER_AVATARS, useParty } from '../context/PartyContext';
-import { FREE_MAX_PLAYERS, useVip, VIP_MAX_PLAYERS } from '../context/VipContext';
+import { useVip } from '../context/VipContext';
 import { PlayerAvatar, PunishmentIcon } from './PartyGraphics';
 import { NativeDialog } from './NativeDialog';
 import { soundEngine } from '../utils/sound';
@@ -22,9 +22,11 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
     resetPenalties,
   } = useParty();
 
-  const { isVip, openVipModal } = useVip();
-  const maxPlayers = isVip ? VIP_MAX_PLAYERS : FREE_MAX_PLAYERS;
-  const reachedFreeLimit = !isVip && players.length >= FREE_MAX_PLAYERS;
+  const { isVip, siteConfig, openVipModal } = useVip();
+  const freeMax = siteConfig.freeMaxPlayers;
+  const vipMax = siteConfig.vipMaxPlayers;
+  const maxPlayers = isVip ? vipMax : freeMax;
+  const reachedFreeLimit = !isVip && players.length >= freeMax;
   const reachedMaxLimit = players.length >= maxPlayers;
 
   const [name, setName] = useState('');
@@ -36,7 +38,7 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
       soundEngine.playTap();
       onClose();
       openVipModal(
-        `โหมดฟรีเพิ่มสมาชิกได้สูงสุด ${FREE_MAX_PLAYERS} คน — ปลดล็อก VIP เพื่อเพิ่มเพื่อนได้สูงสุด ${VIP_MAX_PLAYERS} คน!`
+        `โหมดฟรีเพิ่มสมาชิกได้สูงสุด ${freeMax} คน — ปลดล็อก VIP เพื่อเพิ่มเพื่อนได้สูงสุด ${vipMax} คน!`
       );
       return;
     }
@@ -120,7 +122,7 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
             <Lock size={14} color="#ffd166" aria-hidden="true" />
-            <span>โหมดฟรีสูงสุด {FREE_MAX_PLAYERS} คน</span>
+            <span>โหมดฟรีสูงสุด {freeMax} คน</span>
           </span>
           <button
             type="button"
@@ -129,11 +131,11 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
               soundEngine.playTap();
               onClose();
               openVipModal(
-                `ปลดล็อก VIP เพื่อเพิ่มสมาชิกในวงได้สูงสุด ${VIP_MAX_PLAYERS} คน และเพิ่มโควตาคำถามเป็น 50 ข้อ!`
+                `ปลดล็อก VIP เพื่อเพิ่มสมาชิกในวงได้สูงสุด ${vipMax} คน และเพิ่มโควตาคำถามเป็น ${siteConfig.vipQuestionLimit} ข้อ!`
               );
             }}
           >
-            <Crown size={14} aria-hidden="true" /> เพิ่มเป็น {VIP_MAX_PLAYERS} คน
+            <Crown size={14} aria-hidden="true" /> เพิ่มเป็น {vipMax} คน
           </button>
         </div>
       ) : null}
@@ -145,7 +147,7 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
             className="text-input"
             placeholder={
               reachedFreeLimit
-                ? `ครบ ${FREE_MAX_PLAYERS} คนแล้ว (กดปุ่มเพื่อปลดล็อก VIP)`
+                ? `ครบ ${freeMax} คนแล้ว (กดปุ่มเพื่อปลดล็อก VIP)`
                 : 'พิมพ์ชื่อเพื่อน เช่น นัท, ฟ้า, ปอนด์...'
             }
             value={name}

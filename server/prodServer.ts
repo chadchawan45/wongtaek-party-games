@@ -4,7 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { getLanIpv4Addresses, RoomEngine } from './roomEngine.ts';
-import { handleVipVerifyRequest } from './vipHelper.ts';
+import { adminStore } from './adminStore.ts';
+import { handleBackendApi } from './adminApi.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,9 +19,16 @@ const MIME_TYPES: Record<string, string> = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
 };
+
+void adminStore.ready();
 
 const engine = new RoomEngine();
 const wss = new WebSocketServer({ noServer: true });
@@ -41,8 +49,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  if (reqUrl.pathname === '/api/vip/verify') {
-    handleVipVerifyRequest(req, res);
+  if (handleBackendApi(req, res, engine, reqUrl.pathname)) {
     return;
   }
 
@@ -75,6 +82,7 @@ server.on('upgrade', (req, socket, head) => {
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`\n🍻 WONG TAEK Party Server running on:`);
   console.log(`   Local:   http://localhost:${PORT}`);
+  console.log(`   Admin:   http://localhost:${PORT}/admin`);
   for (const ip of getLanIpv4Addresses()) {
     console.log(`   Network: http://${ip}:${PORT}`);
   }

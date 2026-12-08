@@ -20,7 +20,13 @@ import {
   buildNeverPool,
   buildTimeBombPool,
   buildTruthOrDarePool,
+  mapAdminToMostLikely,
+  mapAdminToNever,
+  mapAdminToTimeBomb,
+  mapAdminToTruthOrDare,
 } from '../src/utils/promptQuota.ts';
+import type { LiveRoomSummary } from '../src/types/admin.ts';
+import { adminStore } from './adminStore.ts';
 import type {
   CardRank,
   MostLikelyPrompt,
@@ -62,11 +68,6 @@ interface InternalRoom {
   wheelSpinTimer: ReturnType<typeof setTimeout> | null;
   lastActivityAt: number;
 }
-
-const FREE_MAX_MEMBERS = 5;
-const VIP_MAX_MEMBERS = 16;
-const FREE_QUESTION_LIMIT = 20;
-const VIP_QUESTION_LIMIT = 50;
 
 const BOMB_SPEED_RANGES: Record<BombSpeed, { minSec: number; maxSec: number }> = {
   short: { minSec: 12, maxSec: 24 },
@@ -137,6 +138,127 @@ export class RoomEngine {
     this.rooms.clear();
   }
 
+  private getAllTruthOrDare(): TruthOrDarePrompt[] {
+    return [...mapAdminToTruthOrDare(adminStore.getPrompts()), ...DEFAULT_TRUTH_OR_DARE];
+  }
+
+  private getAllNever(): NeverPrompt[] {
+    return [...mapAdminToNever(adminStore.getPrompts()), ...DEFAULT_NEVER_PROMPTS];
+  }
+
+  private getAllMostLikely(): MostLikelyPrompt[] {
+    return [...mapAdminToMostLikely(adminStore.getPrompts()), ...MOST_LIKELY_PROMPTS];
+  }
+
+  private getAllTimeBomb(): string[] {
+    return [...mapAdminToTimeBomb(adminStore.getPrompts()), ...TIME_BOMB_CATEGORIES];
+  }
+
+  private getRoomQuota(isVip: boolean): { maxMembers: number; questionLimit: number } {
+    const cfg = adminStore.getConfig();
+    return {
+      maxMembers: isVip ? cfg.vipMaxPlayers : cfg.freeMaxPlayers,
+      questionLimit: isVip ? cfg.vipQuestionLimit : cfg.freeQuestionLimit,
+    };
+  }
+
+  public getLiveRoomsSummary(): LiveRoomSummary[] {
+    const out: LiveRoomSummary[] = [];
+    for (const room of this.rooms.values()) {
+      const host = room.state.members.find((m) => m.id === room.state.hostId);
+      out.push({
+        code: room.state.code,
+        activeGame: room.state.activeGame,
+        isVip: room.state.isVip,
+        memberCount: room.state.members.length,
+        connectedCount: room.state.members.filter((m) => m.connected).length,
+        maxMembers: room.state.maxMembers,
+        hostName: host?.name ?? room.state.members[0]?.name ?? 'ไม่ระบุ',
+        lastActivityAt: room.lastActivityAt,
+      });
+    }
+    return out.sort((a, b) => b.lastActivityAt - a.lastActivityAt);
+  }
+
+  public closeRoomByAdmin(code: string): boolean {
+    const room = this.rooms.get(code.trim());
+    if (!room) return false;
+    for (const sock of room.sockets.values()) {
+      this.send(sock, { type: 'kicked', reason: 'ห้องนี้ถูกปิดโดยผู้ดูแลระบบ' });
+      this.socketMeta.delete(sock);
+    }
+    room.sockets.clear();
+    this.clearRoomTimers(room);
+    this.rooms.delete(code.trim());
+    return true;
+  }
+
+  public setRoomVipByAdmin(code: string, isVip: boolean): boolean {
+    const room = this.rooms.get(code.trim());
+    if (!room) return false;
+    this.applyRoomVipState(room, isVip);
+    return true;
+  }
+
+  public syncConfigToRooms(): void {
+    for (const room of this.rooms.values()) {
+      const { maxMembers, questionLimit } = this.getRoomQuota(room.state.isVip);
+      room.state.maxMembers = maxMembers;
+      room.state.questionLimit = questionLimit;
+      room.state.truthOrDare.poolCount = this.getTodPool(room).length;
+      this.broadcast(room);
+    }
+  }
+
+  private applyRoomVipState(room: InternalRoom, nextVip: boolean): void {
+    room.state.isVip = nextVip;
+    const { maxMembers, questionLimit } = this.getRoomQuota(nextVip);
+    room.state.maxMembers = maxMembers;
+    room.state.questionLimit = questionLimit;
+    room.state.truthOrDare.poolCount = this.getTodPool(room).length;
+
+    if (nextVip) {
+      const existingNeverIds = new Set(room.neverDeck.map((p) => p.id));
+      const extraNever = shuffleArray(
+        buildNeverPool(
+          this.getAllNever(),
+          room.neverCustomPrompts,
+          room.state.neverHaveIEver.category,
+          true,
+          questionLimit
+        ).filter((p) => !existingNeverIds.has(p.id))
+      );
+      room.neverDeck = [...room.neverDeck, ...extraNever];
+      room.state.neverHaveIEver.totalCount = room.neverDeck.length;
+
+      const existingLikelyIds = new Set(room.likelyDeck.map((p) => p.id));
+      const extraLikely = shuffleArray(
+        buildMostLikelyPool(
+          this.getAllMostLikely(),
+          room.state.mostLikely.category,
+          true,
+          questionLimit
+        ).filter((p) => !existingLikelyIds.has(p.id))
+      );
+      room.likelyDeck = [...room.likelyDeck, ...extraLikely];
+      room.state.mostLikely.totalCount = room.likelyDeck.length;
+    } else {
+      this.resetNeverDeck(room);
+      const pool = buildMostLikelyPool(
+        this.getAllMostLikely(),
+        room.state.mostLikely.category,
+        false,
+        questionLimit
+      );
+      room.likelyDeck = shuffleArray(pool);
+      room.likelyIdx = 0;
+      room.state.mostLikely.currentPrompt = room.likelyDeck[0] ?? null;
+      room.state.mostLikely.cardNumber = 1;
+      room.state.mostLikely.totalCount = room.likelyDeck.length;
+    }
+    this.broadcast(room, nextVip ? 'room_vip_upgraded' : undefined);
+  }
+
   public handleConnection(ws: WebSocket): void {
     ws.on('message', (raw) => {
       try {
@@ -200,17 +322,21 @@ export class RoomEngine {
   }
 
   private createInitialRoom(code: string, host: RoomMember, isVip = false): InternalRoom {
-    const neverDeck = shuffleArray(buildNeverPool(DEFAULT_NEVER_PROMPTS, [], 'all', isVip));
-    const likelyDeck = shuffleArray(buildMostLikelyPool(MOST_LIKELY_PROMPTS, 'all', isVip));
-    const maxMembers = isVip ? VIP_MAX_MEMBERS : FREE_MAX_MEMBERS;
-    const questionLimit = isVip ? VIP_QUESTION_LIMIT : FREE_QUESTION_LIMIT;
+    const { maxMembers, questionLimit } = this.getRoomQuota(isVip);
+    const neverDeck = shuffleArray(
+      buildNeverPool(this.getAllNever(), [], 'all', isVip, questionLimit)
+    );
+    const likelyDeck = shuffleArray(
+      buildMostLikelyPool(this.getAllMostLikely(), 'all', isVip, questionLimit)
+    );
     const initialTodPool = buildTruthOrDarePool(
-      DEFAULT_TRUTH_OR_DARE,
+      this.getAllTruthOrDare(),
       [],
       ['chill', 'party'],
-      isVip
+      isVip,
+      questionLimit
     );
-    const initialBombPool = buildTimeBombPool(TIME_BOMB_CATEGORIES, isVip);
+    const initialBombPool = buildTimeBombPool(this.getAllTimeBomb(), isVip, questionLimit);
 
     const state: RoomPublicState = {
       code,
@@ -419,11 +545,12 @@ export class RoomEngine {
         return;
       }
       if (room.state.members.length >= room.state.maxMembers) {
+        const cfg = adminStore.getConfig();
         this.send(ws, {
           type: 'error',
           message: room.state.isVip
-            ? `ห้องนี้เต็มแล้ว (สูงสุด ${VIP_MAX_MEMBERS} คน)`
-            : `ห้องฟรีรองรับสูงสุด ${FREE_MAX_MEMBERS} คน (ให้หัวห้องปลดล็อก VIP เพื่อเพิ่มได้ถึง ${VIP_MAX_MEMBERS} คน)`,
+            ? `ห้องนี้เต็มแล้ว (สูงสุด ${room.state.maxMembers} คน)`
+            : `ห้องฟรีรองรับสูงสุด ${room.state.maxMembers} คน (ให้หัวห้องปลดล็อก VIP เพื่อเพิ่มได้ถึง ${cfg.vipMaxPlayers} คน)`,
         });
         return;
       }
@@ -488,35 +615,7 @@ export class RoomEngine {
 
       case 'upgrade_room_vip': {
         if (!room.state.isVip) {
-          room.state.isVip = true;
-          room.state.maxMembers = VIP_MAX_MEMBERS;
-          room.state.questionLimit = VIP_QUESTION_LIMIT;
-          room.state.truthOrDare.poolCount = this.getTodPool(room).length;
-
-          const existingNeverIds = new Set(room.neverDeck.map((p) => p.id));
-          const extraNever = shuffleArray(
-            buildNeverPool(
-              DEFAULT_NEVER_PROMPTS,
-              room.neverCustomPrompts,
-              room.state.neverHaveIEver.category,
-              true
-            ).filter((p) => !existingNeverIds.has(p.id))
-          );
-          room.neverDeck = [...room.neverDeck, ...extraNever];
-          room.state.neverHaveIEver.totalCount = room.neverDeck.length;
-
-          const existingLikelyIds = new Set(room.likelyDeck.map((p) => p.id));
-          const extraLikely = shuffleArray(
-            buildMostLikelyPool(
-              MOST_LIKELY_PROMPTS,
-              room.state.mostLikely.category,
-              true
-            ).filter((p) => !existingLikelyIds.has(p.id))
-          );
-          room.likelyDeck = [...room.likelyDeck, ...extraLikely];
-          room.state.mostLikely.totalCount = room.likelyDeck.length;
-
-          this.broadcast(room, 'room_vip_upgraded');
+          this.applyRoomVipState(room, true);
         }
         return;
       }
@@ -962,7 +1061,12 @@ export class RoomEngine {
       case 'likely_set_category': {
         if (!isHost) return;
         room.state.mostLikely.category = msg.category;
-        const pool = buildMostLikelyPool(MOST_LIKELY_PROMPTS, msg.category, room.state.isVip);
+        const pool = buildMostLikelyPool(
+          this.getAllMostLikely(),
+          msg.category,
+          room.state.isVip,
+          room.state.questionLimit
+        );
         room.likelyDeck = shuffleArray(pool);
         room.likelyIdx = 0;
         room.state.mostLikely.currentPrompt = room.likelyDeck[0] ?? null;
@@ -1005,9 +1109,10 @@ export class RoomEngine {
           room.likelyIdx += 1;
         } else {
           const pool = buildMostLikelyPool(
-            MOST_LIKELY_PROMPTS,
+            this.getAllMostLikely(),
             room.state.mostLikely.category,
-            room.state.isVip
+            room.state.isVip,
+            room.state.questionLimit
           );
           room.likelyDeck = shuffleArray(pool);
           room.likelyIdx = 0;
@@ -1032,7 +1137,7 @@ export class RoomEngine {
       case 'bomb_new_category': {
         if (room.state.timeBomb.phase === 'running') return;
         room.state.timeBomb.category = pickRandom(
-          buildTimeBombPool(TIME_BOMB_CATEGORIES, room.state.isVip),
+          buildTimeBombPool(this.getAllTimeBomb(), room.state.isVip, room.state.questionLimit),
           room.state.timeBomb.category
         );
         this.broadcast(room);
@@ -1116,7 +1221,7 @@ export class RoomEngine {
         room.state.timeBomb.urgency = 0;
         room.state.timeBomb.explodedHolderId = null;
         room.state.timeBomb.category = pickRandom(
-          buildTimeBombPool(TIME_BOMB_CATEGORIES, room.state.isVip),
+          buildTimeBombPool(this.getAllTimeBomb(), room.state.isVip, room.state.questionLimit),
           room.state.timeBomb.category
         );
         this.broadcast(room);
@@ -1215,10 +1320,11 @@ export class RoomEngine {
 
   private getTodPool(room: InternalRoom): TruthOrDarePrompt[] {
     return buildTruthOrDarePool(
-      DEFAULT_TRUTH_OR_DARE,
+      this.getAllTruthOrDare(),
       room.todCustomPrompts,
       room.state.truthOrDare.selectedLevels,
-      room.state.isVip
+      room.state.isVip,
+      room.state.questionLimit
     );
   }
 
@@ -1238,10 +1344,11 @@ export class RoomEngine {
 
   private resetNeverDeck(room: InternalRoom): void {
     const pool = buildNeverPool(
-      DEFAULT_NEVER_PROMPTS,
+      this.getAllNever(),
       room.neverCustomPrompts,
       room.state.neverHaveIEver.category,
-      room.state.isVip
+      room.state.isVip,
+      room.state.questionLimit
     );
     room.neverDeck = shuffleArray(pool);
     room.neverIdx = 0;

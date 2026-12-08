@@ -6,6 +6,7 @@ import type {
   NeverPrompt,
   TruthOrDarePrompt,
 } from '../types/party.ts';
+import type { AdminPromptRecord } from '../types/admin.ts';
 
 export const FREE_PROMPT_QUOTA = 20;
 export const VIP_PROMPT_QUOTA = 50;
@@ -29,18 +30,53 @@ function interleaveBuckets<T>(buckets: T[][], limit: number): T[] {
   return out;
 }
 
+export function mapAdminToTruthOrDare(adminPrompts: AdminPromptRecord[]): TruthOrDarePrompt[] {
+  return adminPrompts
+    .filter((p) => p.game === 'truth-or-dare')
+    .map((p) => ({
+      id: p.id,
+      type: p.promptType ?? 'dare',
+      level: p.level ?? 'party',
+      text: p.text,
+    }));
+}
+
+export function mapAdminToNever(adminPrompts: AdminPromptRecord[]): NeverPrompt[] {
+  return adminPrompts
+    .filter((p) => p.game === 'never-have-i-ever')
+    .map((p) => ({
+      id: p.id,
+      category: p.neverCategory ?? 'drinking',
+      text: p.text,
+    }));
+}
+
+export function mapAdminToMostLikely(adminPrompts: AdminPromptRecord[]): MostLikelyPrompt[] {
+  return adminPrompts
+    .filter((p) => p.game === 'most-likely')
+    .map((p) => ({
+      id: p.id,
+      category: p.likelyCategory ?? 'party',
+      text: p.text,
+    }));
+}
+
+export function mapAdminToTimeBomb(adminPrompts: AdminPromptRecord[]): string[] {
+  return adminPrompts.filter((p) => p.game === 'time-bomb').map((p) => p.text);
+}
+
 /**
- * Deterministically slices built-in Truth or Dare prompts to 20 (Free) or 50 (VIP),
- * balanced 50/50 between Truth & Dare and evenly spread across selected heat levels
- * (including Spicy 18+ with zero mode locks).
+ * Deterministically slices built-in Truth or Dare prompts to quota (default 20 Free / 50 VIP),
+ * balanced 50/50 between Truth & Dare and evenly spread across selected heat levels.
  */
 export function buildTruthOrDarePool(
   builtIn: TruthOrDarePrompt[],
   custom: TruthOrDarePrompt[],
   selectedLevels: HeatLevel[],
-  isVip: boolean
+  isVip: boolean,
+  quotaOverride?: number
 ): TruthOrDarePrompt[] {
-  const limit = isVip ? VIP_PROMPT_QUOTA : FREE_PROMPT_QUOTA;
+  const limit = quotaOverride ?? (isVip ? VIP_PROMPT_QUOTA : FREE_PROMPT_QUOTA);
   const half = Math.floor(limit / 2);
 
   const truthBuckets = selectedLevels.map((lvl) =>
@@ -53,10 +89,11 @@ export function buildTruthOrDarePool(
   const pickedTruths = interleaveBuckets(truthBuckets, half);
   const pickedDares = interleaveBuckets(dareBuckets, limit - pickedTruths.length);
 
-  // If one side had fewer than half, fill remaining quota from the other side
   const remaining = limit - (pickedTruths.length + pickedDares.length);
   const extraTruths =
-    remaining > 0 ? interleaveBuckets(truthBuckets, pickedTruths.length + remaining).slice(pickedTruths.length) : [];
+    remaining > 0
+      ? interleaveBuckets(truthBuckets, pickedTruths.length + remaining).slice(pickedTruths.length)
+      : [];
   const extraDares =
     remaining - extraTruths.length > 0
       ? interleaveBuckets(dareBuckets, pickedDares.length + (remaining - extraTruths.length)).slice(
@@ -69,16 +106,17 @@ export function buildTruthOrDarePool(
 }
 
 /**
- * Deterministically slices built-in Never Have I Ever prompts to 20 (Free) or 50 (VIP),
+ * Deterministically slices built-in Never Have I Ever prompts to quota (default 20 Free / 50 VIP),
  * interleaved evenly across categories when "all" is selected.
  */
 export function buildNeverPool(
   builtIn: NeverPrompt[],
   custom: NeverPrompt[],
   category: NeverCategory,
-  isVip: boolean
+  isVip: boolean,
+  quotaOverride?: number
 ): NeverPrompt[] {
-  const limit = isVip ? VIP_PROMPT_QUOTA : FREE_PROMPT_QUOTA;
+  const limit = quotaOverride ?? (isVip ? VIP_PROMPT_QUOTA : FREE_PROMPT_QUOTA);
   const filteredCustom = category === 'all' ? custom : custom.filter((p) => p.category === category);
 
   if (category !== 'all') {
@@ -97,15 +135,16 @@ export function buildNeverPool(
 }
 
 /**
- * Deterministically slices built-in Most Likely prompts to 20 (Free) or 50 (VIP),
+ * Deterministically slices built-in Most Likely prompts to quota (default 20 Free / 50 VIP),
  * interleaved evenly across categories when "all" is selected.
  */
 export function buildMostLikelyPool(
   builtIn: MostLikelyPrompt[],
   category: LikelyCategory,
-  isVip: boolean
+  isVip: boolean,
+  quotaOverride?: number
 ): MostLikelyPrompt[] {
-  const limit = isVip ? VIP_PROMPT_QUOTA : FREE_PROMPT_QUOTA;
+  const limit = quotaOverride ?? (isVip ? VIP_PROMPT_QUOTA : FREE_PROMPT_QUOTA);
   if (category !== 'all') {
     return builtIn.filter((p) => p.category === category).slice(0, limit);
   }
@@ -119,9 +158,13 @@ export function buildMostLikelyPool(
 }
 
 /**
- * Deterministically slices Time Bomb topic categories to 20 (Free) or 50 (VIP).
+ * Deterministically slices Time Bomb topic categories to quota (default 20 Free / 50 VIP).
  */
-export function buildTimeBombPool(builtIn: string[], isVip: boolean): string[] {
-  const limit = isVip ? VIP_PROMPT_QUOTA : FREE_PROMPT_QUOTA;
+export function buildTimeBombPool(
+  builtIn: string[],
+  isVip: boolean,
+  quotaOverride?: number
+): string[] {
+  const limit = quotaOverride ?? (isVip ? VIP_PROMPT_QUOTA : FREE_PROMPT_QUOTA);
   return builtIn.slice(0, limit);
 }

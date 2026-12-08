@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Bomb, Crown, Dices, Flame, Play, RotateCcw, Send, Zap } from 'lucide-react';
 import { TIME_BOMB_CATEGORIES } from '../data/timeBombData';
 import { pickRandom } from '../utils/shuffle';
-import { buildTimeBombPool } from '../utils/promptQuota';
+import { buildTimeBombPool, mapAdminToTimeBomb } from '../utils/promptQuota';
 import { soundEngine } from '../utils/sound';
 import { useParty } from '../context/PartyContext';
 import { useVip } from '../context/VipContext';
@@ -24,11 +24,21 @@ const SPEED_RANGES: Record<BombSpeed, { label: string; minSec: number; maxSec: n
 
 export const TimeBombGame: React.FC<TimeBombGameProps> = () => {
   const { players } = useParty();
-  const { isVip, openVipModal } = useVip();
+  const { isVip, siteConfig, adminPrompts, openVipModal } = useVip();
+
+  const allTopics = useMemo(
+    () => [...mapAdminToTimeBomb(adminPrompts), ...TIME_BOMB_CATEGORIES],
+    [adminPrompts]
+  );
 
   const categoryPool = useMemo(
-    () => buildTimeBombPool(TIME_BOMB_CATEGORIES, isVip),
-    [isVip]
+    () =>
+      buildTimeBombPool(
+        allTopics,
+        isVip,
+        isVip ? siteConfig.vipQuestionLimit : siteConfig.freeQuestionLimit
+      ),
+    [allTopics, isVip, siteConfig.freeQuestionLimit, siteConfig.vipQuestionLimit]
   );
 
   const [speed, setSpeed] = useState<BombSpeed>('normal');
@@ -179,10 +189,12 @@ export const TimeBombGame: React.FC<TimeBombGameProps> = () => {
               style={{ color: '#ffd166' }}
               onClick={() => {
                 soundEngine.playTap();
-                openVipModal('โหมดฟรีมี 20 หมวดหมู่ — ปลดล็อก VIP เพื่อเพิ่มคลังหัวข้อระเบิดเวลาครบทุกหมวด!');
+                openVipModal(
+                  `โหมดฟรีมี ${siteConfig.freeQuestionLimit} หมวดหมู่ — ปลดล็อก VIP เพื่อเพิ่มคลังหัวข้อระเบิดเวลาได้สูงสุด ${Math.min(allTopics.length, siteConfig.vipQuestionLimit)} หมวด!`
+                );
               }}
             >
-              <Crown size={14} aria-hidden="true" /> VIP ({TIME_BOMB_CATEGORIES.length})
+              <Crown size={14} aria-hidden="true" /> VIP ({Math.min(allTopics.length, siteConfig.vipQuestionLimit)})
             </button>
           ) : null}
         </div>

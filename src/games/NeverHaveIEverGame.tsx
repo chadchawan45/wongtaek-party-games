@@ -3,9 +3,9 @@ import { ChevronRight, Crown, Plus, RotateCcw, Shuffle } from 'lucide-react';
 import { DEFAULT_NEVER_PROMPTS, NEVER_CATEGORIES } from '../data/neverHaveIEverData';
 import type { NeverCategory, NeverPrompt } from '../types/party';
 import { createId, shuffleArray } from '../utils/shuffle';
-import { buildNeverPool } from '../utils/promptQuota';
+import { buildNeverPool, mapAdminToNever } from '../utils/promptQuota';
 import { soundEngine } from '../utils/sound';
-import { FREE_QUESTION_LIMIT, useVip, VIP_QUESTION_LIMIT } from '../context/VipContext';
+import { useVip } from '../context/VipContext';
 import { NativeDialog } from '../components/NativeDialog';
 import { PenaltyQuickBar } from '../components/PenaltyQuickBar';
 
@@ -26,7 +26,11 @@ function loadCustomNever(): NeverPrompt[] {
 }
 
 export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
-  const { isVip, openVipModal } = useVip();
+  const { isVip, siteConfig, adminPrompts, openVipModal } = useVip();
+  const freeLimit = siteConfig.freeQuestionLimit;
+  const vipLimit = siteConfig.vipQuestionLimit;
+  const activeLimit = isVip ? vipLimit : freeLimit;
+
   const [category, setCategory] = useState<NeverCategory>('all');
   const [customPrompts, setCustomPrompts] = useState<NeverPrompt[]>(() => loadCustomNever());
   const [shuffleOrder, setShuffleOrder] = useState<string[]>(() =>
@@ -38,16 +42,21 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
   const [newText, setNewText] = useState('');
   const [newCat, setNewCat] = useState<Exclude<NeverCategory, 'all'>>('drinking');
 
+  const allBuiltIn = useMemo(
+    () => [...mapAdminToNever(adminPrompts), ...DEFAULT_NEVER_PROMPTS],
+    [adminPrompts]
+  );
+
   const fullCategoryCount = useMemo(() => {
-    const all = [...customPrompts, ...DEFAULT_NEVER_PROMPTS];
+    const all = [...customPrompts, ...allBuiltIn];
     return category === 'all' ? all.length : all.filter((p) => p.category === category).length;
-  }, [customPrompts, category]);
+  }, [customPrompts, allBuiltIn, category]);
 
   const deck = useMemo(() => {
     const freeIds = new Set(
-      buildNeverPool(DEFAULT_NEVER_PROMPTS, customPrompts, category, false).map((p) => p.id)
+      buildNeverPool(allBuiltIn, customPrompts, category, false, freeLimit).map((p) => p.id)
     );
-    const pool = buildNeverPool(DEFAULT_NEVER_PROMPTS, customPrompts, category, isVip);
+    const pool = buildNeverPool(allBuiltIn, customPrompts, category, isVip, activeLimit);
     const rankMap = new Map(shuffleOrder.map((id, idx) => [id, idx]));
     // Keep free-tier items first in their shuffled order so upgrading to VIP appends new items smoothly
     return [...pool].sort((a, b) => {
@@ -56,17 +65,15 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
       if (aTier !== bTier) return aTier - bTier;
       return (rankMap.get(a.id) ?? 9999) - (rankMap.get(b.id) ?? 9999);
     });
-  }, [customPrompts, category, isVip, shuffleOrder]);
+  }, [allBuiltIn, customPrompts, category, isVip, freeLimit, activeLimit, shuffleOrder]);
 
   const visibleLimit = Math.max(1, deck.length);
   const safeIndex = Math.min(cardIndex, Math.max(0, deck.length - 1));
   const atQuotaEnd = safeIndex + 1 >= visibleLimit;
-  const hasMoreWithVip = !isVip && fullCategoryCount > FREE_QUESTION_LIMIT;
+  const hasMoreWithVip = !isVip && fullCategoryCount > freeLimit;
 
   const reshufflePool = () => {
-    setShuffleOrder(
-      shuffleArray([...customPrompts, ...DEFAULT_NEVER_PROMPTS].map((p) => p.id))
-    );
+    setShuffleOrder(shuffleArray([...customPrompts, ...allBuiltIn].map((p) => p.id)));
     setCardIndex(0);
   };
 
@@ -85,7 +92,7 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
     if (hasMoreWithVip) {
       soundEngine.playTap();
       openVipModal(
-        `โหมดฟรีเล่นได้ ${FREE_QUESTION_LIMIT} คำถาม — ปลดล็อก VIP เพื่อเพิ่มคลังคำถามเป็น ${VIP_QUESTION_LIMIT} ข้อ!`
+        `โหมดฟรีเล่นได้ ${freeLimit} คำถาม — ปลดล็อก VIP เพื่อเพิ่มคลังคำถามเป็น ${vipLimit} ข้อ!`
       );
       return;
     }
@@ -193,18 +200,18 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
               className="btn btn-primary btn-lg btn-block"
               onClick={() =>
                 openVipModal(
-                  `ปลดล็อก VIP เพื่อเล่นเพิ่มจาก ${FREE_QUESTION_LIMIT} เป็น ${VIP_QUESTION_LIMIT} คำถามต่อรอบ!`
+                  `ปลดล็อก VIP เพื่อเล่นเพิ่มจาก ${freeLimit} เป็น ${vipLimit} คำถามต่อรอบ!`
                 )
               }
             >
-              <Crown size={18} aria-hidden="true" /> ปลดล็อก VIP เพิ่มเป็น {VIP_QUESTION_LIMIT} ข้อ
+              <Crown size={18} aria-hidden="true" /> ปลดล็อก VIP เพิ่มเป็น {vipLimit} ข้อ
             </button>
             <button
               type="button"
               className="btn btn-secondary btn-block"
               onClick={() => handleChangeCategory(category)}
             >
-              <RotateCcw size={16} aria-hidden="true" /> สับกองเริ่มใหม่ ({FREE_QUESTION_LIMIT} ข้อ)
+              <RotateCcw size={16} aria-hidden="true" /> สับกองเริ่มใหม่ ({freeLimit} ข้อ)
             </button>
           </div>
         ) : (
