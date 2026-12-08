@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  Crown,
   Dices,
   Flame,
-  Lock,
   MessageCircleQuestion,
   Plus,
+  RotateCcw,
   Shuffle,
   Skull,
   Snowflake,
@@ -29,7 +30,7 @@ const HeatIcon: React.FC<{ level: HeatLevel; size?: number }> = ({ level, size =
 
 export const RoomTruthOrDareGame: React.FC = () => {
   const { room, memberId, isHost, sendAction } = useRoom();
-  const { isVip, openVipModal } = useVip();
+  const { openVipModal } = useVip();
 
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [newType, setNewType] = useState<'truth' | 'dare'>('dare');
@@ -42,6 +43,7 @@ export const RoomTruthOrDareGame: React.FC = () => {
     room.members.find((m) => m.id === tod.targetMemberId) ?? room.members[0] ?? null;
   const isMyTurn = targetMember?.id === memberId;
   const canControlTurn = isMyTurn || isHost;
+  const reachedLimit = tod.questionsPlayed >= room.questionLimit && !tod.activePrompt;
 
   const handleSaveCustom = (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,17 +122,9 @@ export const RoomTruthOrDareGame: React.FC = () => {
               disabled={!isHost}
               className={`filter-pill ${active ? 'is-active' : ''}`}
               aria-pressed={active}
-              onClick={() => {
-                if (lvl === 'spicy' && !isVip) {
-                  soundEngine.playTap();
-                  openVipModal('ปลดล็อกโหมดแซ่บ 18+ เพื่อเปิดเล่นกับเพื่อนทั้งห้อง!');
-                  return;
-                }
-                sendAction({ type: 'tod_toggle_level', level: lvl });
-              }}
+              onClick={() => sendAction({ type: 'tod_toggle_level', level: lvl })}
             >
               <HeatIcon level={lvl} /> {meta.label}
-              {lvl === 'spicy' && !isVip ? <Lock size={12} aria-label="สำหรับ VIP" /> : null}
             </button>
           );
         })}
@@ -145,6 +139,10 @@ export const RoomTruthOrDareGame: React.FC = () => {
             : ''
         }`}
       >
+        <span className="rule-chip">
+          ข้อที่ {Math.min(tod.questionsPlayed, room.questionLimit)} / {room.questionLimit}
+        </span>
+
         {tod.lastOutcome ? (
           <span className={`rule-chip ${tod.lastOutcome.accepted ? 'rule-chip-cyan' : 'rule-chip-danger'}`}>
             {tod.lastOutcome.accepted ? <Check size={13} /> : <Skull size={13} />}
@@ -176,7 +174,37 @@ export const RoomTruthOrDareGame: React.FC = () => {
           </div>
         ) : null}
 
-        {!tod.activePrompt ? (
+        {reachedLimit ? (
+          <>
+            <h2 className="prompt-text">
+              {room.isVip
+                ? `เล่นครบ ${room.questionLimit} คำถามแล้ว!`
+                : `ครบโควตาห้องฟรี ${room.questionLimit} คำถามแล้ว!`}
+            </h2>
+            {!room.isVip ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-lg btn-block"
+                onClick={() =>
+                  openVipModal(
+                    'ปลดล็อก VIP เพื่ออัปเกรดห้องนี้เป็น 50 คำถามต่อรอบ และรองรับได้ถึง 16 คน!'
+                  )
+                }
+              >
+                <Crown size={18} aria-hidden="true" /> ปลดล็อก VIP เพิ่มเป็น 50 ข้อ
+              </button>
+            ) : null}
+            {isHost ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-block"
+                onClick={() => sendAction({ type: 'tod_reset_round' })}
+              >
+                <RotateCcw size={16} aria-hidden="true" /> สับกองเริ่มรอบใหม่
+              </button>
+            ) : null}
+          </>
+        ) : !tod.activePrompt ? (
           <>
             <h2 className="prompt-text">
               {isMyTurn ? 'เลือก กล้า หรือ ท้า!' : `รอ ${targetMember?.name ?? ''} เลือก...`}

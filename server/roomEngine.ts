@@ -57,6 +57,11 @@ interface InternalRoom {
   lastActivityAt: number;
 }
 
+const FREE_MAX_MEMBERS = 5;
+const VIP_MAX_MEMBERS = 16;
+const FREE_QUESTION_LIMIT = 20;
+const VIP_QUESTION_LIMIT = 50;
+
 const BOMB_SPEED_RANGES: Record<BombSpeed, { minSec: number; maxSec: number }> = {
   short: { minSec: 12, maxSec: 24 },
   normal: { minSec: 20, maxSec: 40 },
@@ -188,13 +193,18 @@ export class RoomEngine {
     return String(Math.floor(10000 + Math.random() * 90000));
   }
 
-  private createInitialRoom(code: string, host: RoomMember): InternalRoom {
+  private createInitialRoom(code: string, host: RoomMember, isVip = false): InternalRoom {
     const neverDeck = shuffleArray(DEFAULT_NEVER_PROMPTS);
     const likelyDeck = shuffleArray(MOST_LIKELY_PROMPTS);
+    const maxMembers = isVip ? VIP_MAX_MEMBERS : FREE_MAX_MEMBERS;
+    const questionLimit = isVip ? VIP_QUESTION_LIMIT : FREE_QUESTION_LIMIT;
 
     const state: RoomPublicState = {
       code,
       hostId: host.id,
+      isVip,
+      maxMembers,
+      questionLimit,
       members: [host],
       punishment: { preset: 'drink', customText: '' },
       noPointingRule: true,
@@ -232,6 +242,7 @@ export class RoomEngine {
         targetMemberId: host.id,
         activePrompt: null,
         promptSeq: 0,
+        questionsPlayed: 0,
         lastOutcome: null,
         poolCount: DEFAULT_TRUTH_OR_DARE.filter((p) => p.level === 'chill' || p.level === 'party')
           .length,
@@ -240,14 +251,14 @@ export class RoomEngine {
         category: 'all',
         currentPrompt: neverDeck[0] ?? null,
         cardNumber: 1,
-        totalCount: neverDeck.length,
+        totalCount: Math.min(neverDeck.length, questionLimit),
         responses: {},
       },
       mostLikely: {
         category: 'all',
         currentPrompt: likelyDeck[0] ?? null,
         cardNumber: 1,
-        totalCount: likelyDeck.length,
+        totalCount: Math.min(likelyDeck.length, questionLimit),
         votes: {},
         revealed: false,
       },
@@ -375,7 +386,7 @@ export class RoomEngine {
         penalties: 0,
         connected: true,
       };
-      const room = this.createInitialRoom(code, host);
+      const room = this.createInitialRoom(code, host, Boolean(msg.isVip));
       room.sockets.set(host.id, ws);
       this.rooms.set(code, room);
       this.socketMeta.set(ws, { roomCode: code, memberId: host.id });
@@ -395,8 +406,13 @@ export class RoomEngine {
         this.send(ws, { type: 'error', message: `ไม่พบห้องหมายเลข ${code} ลองเช็กเลขห้องอีกครั้งนะ` });
         return;
       }
-      if (room.state.members.length >= 16) {
-        this.send(ws, { type: 'error', message: 'ห้องนี้เต็มแล้ว (สูงสุด 16 คน)' });
+      if (room.state.members.length >= room.state.maxMembers) {
+        this.send(ws, {
+          type: 'error',
+          message: room.state.isVip
+            ? `ห้องนี้เต็มแล้ว (สูงสุด ${VIP_MAX_MEMBERS} คน)`
+            : `ห้องฟรีรองรับสูงสุด ${FREE_MAX_MEMBERS} คน (ให้หัวห้องปลดล็อก VIP เพื่อเพิ่มได้ถึง ${VIP_MAX_MEMBERS} คน)`,
+        });
         return;
       }
       const member: RoomMember = {
@@ -455,6 +471,24 @@ export class RoomEngine {
     switch (msg.type) {
       case 'leave_room': {
         this.removeMemberFromRoom(room, memberId);
+        return;
+      }
+
+      case 'upgrade_room_vip': {
+        if (!room.state.isVip) {
+          room.state.isVip = true;
+          room.state.maxMembers = VIP_MAX_MEMBERS;
+          room.state.questionLimit = VIP_QUESTION_LIMIT;
+          room.state.neverHaveIEver.totalCount = Math.min(
+            room.neverDeck.length,
+            room.state.questionLimit
+          );
+          room.state.mostLikely.totalCount = Math.min(
+            room.likelyDeck.length,
+            room.state.questionLimit
+          );
+          this.broadcast(room, 'room_vip_upgraded');
+        }
         return;
       }
 
@@ -765,6 +799,7 @@ export class RoomEngine {
       case 'tod_choose': {
         const targetId = room.state.truthOrDare.targetMemberId;
         if (!isHost && targetId && targetId !== memberId) return;
+        if (room.state.truthOrDare.questionsPlayed >= room.state.questionLimit) return;
         const chosenType =
           msg.choice === 'random' ? (Math.random() < 0.5 ? 'truth' : 'dare') : msg.choice;
         const matching = this.getTodPool(room).filter((p) => p.type === chosenType);
@@ -778,8 +813,19 @@ export class RoomEngine {
         room.todUsedIds.add(picked.id);
         room.state.truthOrDare.activePrompt = picked;
         room.state.truthOrDare.promptSeq += 1;
+        room.state.truthOrDare.questionsPlayed += 1;
         room.state.truthOrDare.lastOutcome = null;
         this.broadcast(room, 'tod_prompt_drawn');
+        return;
+      }
+
+      case 'tod_reset_round': {
+        if (!isHost) return;
+        room.todUsedIds.clear();
+        room.state.truthOrDare.questionsPlayed = 0;
+        room.state.truthOrDare.activePrompt = null;
+        room.state.truthOrDare.lastOutcome = null;
+        this.broadcast(room, 'tod_round_reset');
         return;
       }
 
@@ -832,14 +878,18 @@ export class RoomEngine {
 
       case 'never_next': {
         if (!isHost) return;
-        if (room.neverIdx + 1 < room.neverDeck.length) {
+        const maxCount = Math.min(room.neverDeck.length, room.state.questionLimit);
+        if (room.neverIdx + 1 < maxCount) {
           room.neverIdx += 1;
         } else {
           this.resetNeverDeck(room);
         }
         room.state.neverHaveIEver.currentPrompt = room.neverDeck[room.neverIdx] ?? null;
         room.state.neverHaveIEver.cardNumber = room.neverIdx + 1;
-        room.state.neverHaveIEver.totalCount = room.neverDeck.length;
+        room.state.neverHaveIEver.totalCount = Math.min(
+          room.neverDeck.length,
+          room.state.questionLimit
+        );
         room.state.neverHaveIEver.responses = {};
         this.broadcast(room, 'never_next_card');
         return;
@@ -869,7 +919,10 @@ export class RoomEngine {
         };
         room.neverCustomPrompts.unshift(item);
         room.neverDeck.splice(room.neverIdx + 1, 0, item);
-        room.state.neverHaveIEver.totalCount = room.neverDeck.length;
+        room.state.neverHaveIEver.totalCount = Math.min(
+          room.neverDeck.length,
+          room.state.questionLimit
+        );
         this.broadcast(room, 'custom_prompt_added');
         return;
       }
@@ -886,7 +939,10 @@ export class RoomEngine {
         room.likelyIdx = 0;
         room.state.mostLikely.currentPrompt = room.likelyDeck[0] ?? null;
         room.state.mostLikely.cardNumber = 1;
-        room.state.mostLikely.totalCount = room.likelyDeck.length;
+        room.state.mostLikely.totalCount = Math.min(
+          room.likelyDeck.length,
+          room.state.questionLimit
+        );
         room.state.mostLikely.votes = {};
         room.state.mostLikely.revealed = false;
         this.broadcast(room);
@@ -920,7 +976,8 @@ export class RoomEngine {
 
       case 'likely_next': {
         if (!isHost) return;
-        if (room.likelyIdx + 1 < room.likelyDeck.length) {
+        const maxCount = Math.min(room.likelyDeck.length, room.state.questionLimit);
+        if (room.likelyIdx + 1 < maxCount) {
           room.likelyIdx += 1;
         } else {
           const cat = room.state.mostLikely.category;
@@ -933,7 +990,10 @@ export class RoomEngine {
         }
         room.state.mostLikely.currentPrompt = room.likelyDeck[room.likelyIdx] ?? null;
         room.state.mostLikely.cardNumber = room.likelyIdx + 1;
-        room.state.mostLikely.totalCount = room.likelyDeck.length;
+        room.state.mostLikely.totalCount = Math.min(
+          room.likelyDeck.length,
+          room.state.questionLimit
+        );
         room.state.mostLikely.votes = {};
         room.state.mostLikely.revealed = false;
         this.broadcast(room, 'likely_next_card');
@@ -1161,7 +1221,10 @@ export class RoomEngine {
     room.neverIdx = 0;
     room.state.neverHaveIEver.currentPrompt = room.neverDeck[0] ?? null;
     room.state.neverHaveIEver.cardNumber = 1;
-    room.state.neverHaveIEver.totalCount = room.neverDeck.length;
+    room.state.neverHaveIEver.totalCount = Math.min(
+      room.neverDeck.length,
+      room.state.questionLimit
+    );
     room.state.neverHaveIEver.responses = {};
   }
 

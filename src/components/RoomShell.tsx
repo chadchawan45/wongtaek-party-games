@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { PUNISHMENT_PRESETS } from '../context/PartyContext';
 import { useRoom } from '../context/RoomContext';
+import { useVip } from '../context/VipContext';
 import type { RoomGameId } from '../types/room';
 import { PlayerAvatar, PunishmentIcon } from './PartyGraphics';
 import { soundEngine } from '../utils/sound';
@@ -53,6 +54,8 @@ export const RoomShell: React.FC = () => {
     sendAction,
     activePunishmentText,
   } = useRoom();
+
+  const { openVipModal } = useVip();
 
   const [inviteOpen, setInviteOpen] = useState(false);
   const [punishmentOpen, setPunishmentOpen] = useState(false);
@@ -130,9 +133,9 @@ export const RoomShell: React.FC = () => {
         <div className="hub">
           {/* Compact Members Strip */}
           <section className="surface-card" style={{ display: 'grid', gap: '0.7rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
               <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.02rem' }}>
-                สมาชิกในห้อง ({room.members.length} คน)
+                สมาชิกในห้อง ({room.members.length}/{room.maxMembers} คน)
               </strong>
               <span
                 style={{
@@ -147,6 +150,37 @@ export const RoomShell: React.FC = () => {
                 <span>{activePunishmentText}</span>
               </span>
             </div>
+
+            {!room.isVip ? (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '0.5rem',
+                  padding: '0.5rem 0.7rem',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--accent-amber-soft)',
+                  border: '1px solid rgba(255, 183, 3, 0.35)',
+                  fontSize: '0.8rem',
+                }}
+              >
+                <span>ห้องฟรี: สูงสุด 5 คน · 20 คำถาม/รอบ</span>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  style={{ minBlockSize: '1.9rem', padding: '0.2rem 0.65rem', fontSize: '0.78rem' }}
+                  onClick={() => {
+                    soundEngine.playTap();
+                    openVipModal(
+                      'ปลดล็อก VIP เพื่ออัปเกรดห้องนี้เป็นสูงสุด 16 คน และเล่นได้ 50 คำถามต่อรอบ!'
+                    );
+                  }}
+                >
+                  <Crown size={13} aria-hidden="true" /> อัปเกรด VIP
+                </button>
+              </div>
+            ) : null}
 
             <div className="pill-group">
               {room.members.map((m) => {

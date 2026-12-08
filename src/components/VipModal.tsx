@@ -4,10 +4,10 @@ import {
   Check,
   Crown,
   ExternalLink,
-  Flame,
   KeyRound,
+  Layers,
   ShieldCheck,
-  Sparkles,
+  Users,
 } from 'lucide-react';
 import { useVip } from '../context/VipContext';
 import { NativeDialog } from './NativeDialog';
@@ -96,7 +96,7 @@ export const VipModal: React.FC = () => {
               {justUnlocked ? 'ปลดล็อก VIP เรียบร้อยแล้ว!' : 'สถานะของคุณ: VIP วงแตก'}
             </strong>
             <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-              เล่นโหมดแซ่บ 18+ เต็มรูปแบบและปิดโฆษณาทั้งหมดแล้ว ขอบคุณที่สนับสนุนครับ!
+              ปลดล็อก 50 คำถามต่อรอบ, เพิ่มสมาชิกได้สูงสุด 16 คน และซ่อนโฆษณาทั้งหมดแล้ว ขอบคุณที่สนับสนุนครับ!
             </p>
             <button
               type="button"
@@ -127,16 +127,16 @@ export const VipModal: React.FC = () => {
               </div>
               <ul style={{ margin: 0, paddingInlineStart: '0.1rem', listStyle: 'none', display: 'grid', gap: '0.45rem', fontSize: '0.9rem' }}>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Flame size={15} color="#ff5c93" aria-hidden="true" />
-                  <span>ปลดล็อก <strong>โหมดแซ่บ 18+</strong> ทั้งเกมกล้าหรือท้า &amp; ไม่เคย...เลย</span>
+                  <Layers size={15} color="#ffd166" aria-hidden="true" />
+                  <span>เพิ่มโควตาคำถามเป็น <strong>50 คำถามต่อรอบ</strong> (ฟรี 20 ข้อ)</span>
+                </li>
+                <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <Users size={15} color="#22d3ee" aria-hidden="true" />
+                  <span>เพิ่มสมาชิกในวงและห้องออนไลน์ได้ <strong>สูงสุด 16 คน</strong> (ฟรี 5 คน)</span>
                 </li>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <ShieldCheck size={15} color="#34d399" aria-hidden="true" />
                   <span><strong>ปิดโฆษณาทั้งหมด</strong> หน้าจอโล่งเล่นลื่นทุกเกม</span>
-                </li>
-                <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Sparkles size={15} color="#ffd166" aria-hidden="true" />
-                  <span>สนับสนุนค่าเซิร์ฟเวอร์ให้เปิดห้องเล่นฟรีต่อไป</span>
                 </li>
               </ul>
             </div>

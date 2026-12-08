@@ -89,6 +89,7 @@ export interface RoomTruthOrDareState {
   targetMemberId: string | null;
   activePrompt: TruthOrDarePrompt | null;
   promptSeq: number;
+  questionsPlayed: number;
   lastOutcome: { playerName: string; accepted: boolean } | null;
   poolCount: number;
 }
@@ -135,6 +136,9 @@ export interface RoomPartyWheelState {
 export interface RoomPublicState {
   code: string;
   hostId: string;
+  isVip: boolean;
+  maxMembers: number;
+  questionLimit: number;
   members: RoomMember[];
   punishment: PunishmentConfig;
   noPointingRule: boolean;
@@ -149,7 +153,8 @@ export interface RoomPublicState {
 }
 
 export type ClientMessage =
-  | { type: 'create_room'; name: string; avatar: string }
+  | { type: 'create_room'; name: string; avatar: string; isVip?: boolean }
+  | { type: 'upgrade_room_vip' }
   | { type: 'join_room'; code: string; name: string; avatar: string }
   | { type: 'reconnect_room'; code: string; memberId: string }
   | { type: 'leave_room' }
@@ -186,6 +191,7 @@ export type ClientMessage =
   | { type: 'tod_next_player' }
   | { type: 'tod_choose'; choice: 'truth' | 'dare' | 'random' }
   | { type: 'tod_complete'; accepted: boolean }
+  | { type: 'tod_reset_round' }
   | { type: 'tod_add_custom'; promptType: 'truth' | 'dare'; level: HeatLevel; text: string }
   // NEVER HAVE I EVER
   | { type: 'never_set_category'; category: NeverCategory }

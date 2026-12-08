@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Check, ChevronRight, Hand, Lock, Plus, Shuffle } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Crown, Hand, Plus, RotateCcw, Shuffle } from 'lucide-react';
 import { NEVER_CATEGORIES } from '../data/neverHaveIEverData';
 import type { NeverCategory } from '../types/party';
 import { useRoom } from '../context/RoomContext';
@@ -11,7 +11,7 @@ import { RoomPenaltyBar } from './RoomPenaltyBar';
 
 export const RoomNeverHaveIEverGame: React.FC = () => {
   const { room, memberId, isHost, sendAction } = useRoom();
-  const { isVip, openVipModal } = useVip();
+  const { openVipModal } = useVip();
 
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [newText, setNewText] = useState('');
@@ -87,17 +87,9 @@ export const RoomNeverHaveIEverGame: React.FC = () => {
             disabled={!isHost}
             className={`filter-pill ${nh.category === cat.id ? 'is-active' : ''}`}
             aria-pressed={nh.category === cat.id}
-            onClick={() => {
-              if (cat.id === 'spicy' && !isVip) {
-                soundEngine.playTap();
-                openVipModal('ปลดล็อกหมวดแซ่บ 18+ เพื่อเปิดเล่นกับเพื่อนทั้งห้อง!');
-                return;
-              }
-              sendAction({ type: 'never_set_category', category: cat.id });
-            }}
+            onClick={() => sendAction({ type: 'never_set_category', category: cat.id })}
           >
             {cat.label}
-            {cat.id === 'spicy' && !isVip ? <Lock size={12} aria-label="สำหรับ VIP" /> : null}
           </button>
         ))}
       </div>
@@ -145,13 +137,37 @@ export const RoomNeverHaveIEverGame: React.FC = () => {
           </div>
         ) : null}
 
-        {isHost ? (
+        {nh.cardNumber >= nh.totalCount && !room.isVip ? (
+          <div className="action-stack" style={{ inlineSize: '100%' }}>
+            <button
+              type="button"
+              className="btn btn-primary btn-lg btn-block"
+              onClick={() =>
+                openVipModal(
+                  'ครบโควตาห้องฟรี 20 คำถามแล้ว! ปลดล็อก VIP เพื่อเล่นเพิ่มได้สูงสุด 50 คำถามต่อรอบ'
+                )
+              }
+            >
+              <Crown size={18} aria-hidden="true" /> ปลดล็อก VIP เพิ่มเป็น 50 ข้อ
+            </button>
+            {isHost ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-block"
+                onClick={() => sendAction({ type: 'never_shuffle' })}
+              >
+                <RotateCcw size={16} aria-hidden="true" /> สับกองเริ่มใหม่ (20 ข้อ)
+              </button>
+            ) : null}
+          </div>
+        ) : isHost ? (
           <button
             type="button"
             className="btn btn-primary btn-lg btn-block"
             onClick={() => sendAction({ type: 'never_next' })}
           >
-            ข้อถัดไป <ChevronRight size={19} aria-hidden="true" />
+            {nh.cardNumber >= nh.totalCount ? 'สับกองเริ่มรอบใหม่' : 'ข้อถัดไป'}{' '}
+            <ChevronRight size={19} aria-hidden="true" />
           </button>
         ) : (
           <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>รอหัวห้องกดข้อถัดไป...</span>

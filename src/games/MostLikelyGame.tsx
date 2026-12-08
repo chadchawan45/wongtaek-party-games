@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronRight, Megaphone, Shuffle, Target, Timer } from 'lucide-react';
+import { ChevronRight, Crown, Megaphone, RotateCcw, Shuffle, Target, Timer } from 'lucide-react';
 import { LIKELY_CATEGORIES, MOST_LIKELY_PROMPTS } from '../data/mostLikelyData';
 import type { LikelyCategory, MostLikelyPrompt } from '../types/party';
 import { shuffleArray } from '../utils/shuffle';
 import { soundEngine } from '../utils/sound';
 import { useParty } from '../context/PartyContext';
+import { FREE_QUESTION_LIMIT, useVip, VIP_QUESTION_LIMIT } from '../context/VipContext';
 import { PenaltyQuickBar } from '../components/PenaltyQuickBar';
 
 interface MostLikelyGameProps {
@@ -13,12 +14,17 @@ interface MostLikelyGameProps {
 
 export const MostLikelyGame: React.FC<MostLikelyGameProps> = () => {
   const { noPointingRule } = useParty();
+  const { isVip, openVipModal } = useVip();
 
   const [category, setCategory] = useState<LikelyCategory>('all');
   const [deck, setDeck] = useState<MostLikelyPrompt[]>(() => shuffleArray(MOST_LIKELY_PROMPTS));
   const [index, setIndex] = useState(0);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [voteDone, setVoteDone] = useState(false);
+
+  const questionLimit = isVip ? VIP_QUESTION_LIMIT : FREE_QUESTION_LIMIT;
+  const visibleLimit = Math.max(1, Math.min(deck.length, questionLimit));
+  const atQuotaEnd = index + 1 >= visibleLimit;
 
   useEffect(() => {
     if (countdown === null) return;
@@ -49,19 +55,27 @@ export const MostLikelyGame: React.FC<MostLikelyGameProps> = () => {
   };
 
   const handleNext = () => {
-    soundEngine.playCardFlip();
     setCountdown(null);
     setVoteDone(false);
-    if (index + 1 < deck.length) {
+    if (index + 1 < visibleLimit) {
+      soundEngine.playCardFlip();
       setIndex((i) => i + 1);
-    } else {
-      const pool =
-        category === 'all'
-          ? MOST_LIKELY_PROMPTS
-          : MOST_LIKELY_PROMPTS.filter((item) => item.category === category);
-      setDeck(shuffleArray(pool));
-      setIndex(0);
+      return;
     }
+    if (!isVip && deck.length > FREE_QUESTION_LIMIT) {
+      soundEngine.playTap();
+      openVipModal(
+        `โหมดฟรีเล่นได้ ${FREE_QUESTION_LIMIT} คำถามต่อรอบ — ปลดล็อก VIP เพื่อเพิ่มเป็น ${VIP_QUESTION_LIMIT} คำถาม!`
+      );
+      return;
+    }
+    soundEngine.playShuffle();
+    const pool =
+      category === 'all'
+        ? MOST_LIKELY_PROMPTS
+        : MOST_LIKELY_PROMPTS.filter((item) => item.category === category);
+    setDeck(shuffleArray(pool));
+    setIndex(0);
   };
 
   const activePrompt = deck[index];
@@ -105,7 +119,7 @@ export const MostLikelyGame: React.FC<MostLikelyGameProps> = () => {
 
       <div className="prompt-showcase" style={{ borderColor: 'rgba(16, 185, 129, 0.45)' }}>
         <span className="rule-chip">
-          {index + 1} / {deck.length}
+          {Math.min(index + 1, visibleLimit)} / {visibleLimit}
         </span>
 
         <p className="prompt-text">{activePrompt?.text}</p>
@@ -138,22 +152,45 @@ export const MostLikelyGame: React.FC<MostLikelyGameProps> = () => {
           </span>
         ) : null}
 
-        <div className="action-stack two-col">
-          <button
-            type="button"
-            className="btn btn-emerald btn-lg"
-            disabled={countdown !== null}
-            onClick={() => {
-              setVoteDone(false);
-              setCountdown(3);
-            }}
-          >
-            <Timer size={19} aria-hidden="true" /> นับ 3-2-1
-          </button>
-          <button type="button" className="btn btn-primary btn-lg" onClick={handleNext}>
-            ข้อถัดไป <ChevronRight size={19} aria-hidden="true" />
-          </button>
-        </div>
+        {atQuotaEnd && !isVip && deck.length > FREE_QUESTION_LIMIT ? (
+          <div className="action-stack" style={{ inlineSize: '100%' }}>
+            <button
+              type="button"
+              className="btn btn-primary btn-lg btn-block"
+              onClick={() =>
+                openVipModal(
+                  `ปลดล็อก VIP เพื่อเล่นเพิ่มจาก ${FREE_QUESTION_LIMIT} เป็น ${VIP_QUESTION_LIMIT} คำถามต่อรอบ!`
+                )
+              }
+            >
+              <Crown size={18} aria-hidden="true" /> ปลดล็อก VIP เพิ่มเป็น {VIP_QUESTION_LIMIT} ข้อ
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-block"
+              onClick={() => handleCategoryChange(category)}
+            >
+              <RotateCcw size={16} aria-hidden="true" /> สับโจทย์เริ่มใหม่ ({FREE_QUESTION_LIMIT} ข้อ)
+            </button>
+          </div>
+        ) : (
+          <div className="action-stack two-col">
+            <button
+              type="button"
+              className="btn btn-emerald btn-lg"
+              disabled={countdown !== null}
+              onClick={() => {
+                setVoteDone(false);
+                setCountdown(3);
+              }}
+            >
+              <Timer size={19} aria-hidden="true" /> นับ 3-2-1
+            </button>
+            <button type="button" className="btn btn-primary btn-lg" onClick={handleNext}>
+              {atQuotaEnd ? 'เริ่มใหม่' : 'ข้อถัดไป'} <ChevronRight size={19} aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </div>
 
       <PenaltyQuickBar />

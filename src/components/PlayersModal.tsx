@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2, Trophy } from 'lucide-react';
+import { ArrowDown, ArrowUp, Crown, Lock, Plus, RotateCcw, Trash2, Trophy } from 'lucide-react';
 import { PLAYER_AVATARS, useParty } from '../context/PartyContext';
+import { FREE_MAX_PLAYERS, useVip, VIP_MAX_PLAYERS } from '../context/VipContext';
 import { PlayerAvatar, PunishmentIcon } from './PartyGraphics';
 import { NativeDialog } from './NativeDialog';
 import { soundEngine } from '../utils/sound';
@@ -21,12 +22,25 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
     resetPenalties,
   } = useParty();
 
+  const { isVip, openVipModal } = useVip();
+  const maxPlayers = isVip ? VIP_MAX_PLAYERS : FREE_MAX_PLAYERS;
+  const reachedFreeLimit = !isVip && players.length >= FREE_MAX_PLAYERS;
+  const reachedMaxLimit = players.length >= maxPlayers;
+
   const [name, setName] = useState('');
   const [selectedAvatar, setSelectedAvatar] = useState(PLAYER_AVATARS[0]);
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (reachedFreeLimit) {
+      soundEngine.playTap();
+      onClose();
+      openVipModal(
+        `โหมดฟรีเพิ่มสมาชิกได้สูงสุด ${FREE_MAX_PLAYERS} คน — ปลดล็อก VIP เพื่อเพิ่มเพื่อนได้สูงสุด ${VIP_MAX_PLAYERS} คน!`
+      );
+      return;
+    }
+    if (reachedMaxLimit || !name.trim()) return;
     soundEngine.playTap();
     addPlayer(name, selectedAvatar);
     setName('');
@@ -39,7 +53,7 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
     <NativeDialog
       open={open}
       onClose={onClose}
-      title={`สมาชิกในวง (${players.length} คน)`}
+      title={`สมาชิกในวง (${players.length}/${maxPlayers} คน)`}
       footer={
         <>
           <button
@@ -89,20 +103,72 @@ export const PlayersModal: React.FC<PlayersModalProps> = ({ open, onClose }) => 
         </div>
       ) : null}
 
+      {reachedFreeLimit ? (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.6rem',
+            padding: '0.65rem 0.85rem',
+            borderRadius: 'var(--radius-md)',
+            background: 'var(--accent-amber-soft)',
+            border: '1px solid rgba(255, 183, 3, 0.45)',
+            marginBlockEnd: '0.9rem',
+            fontSize: '0.84rem',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+            <Lock size={14} color="#ffd166" aria-hidden="true" />
+            <span>โหมดฟรีสูงสุด {FREE_MAX_PLAYERS} คน</span>
+          </span>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              soundEngine.playTap();
+              onClose();
+              openVipModal(
+                `ปลดล็อก VIP เพื่อเพิ่มสมาชิกในวงได้สูงสุด ${VIP_MAX_PLAYERS} คน และเพิ่มโควตาคำถามเป็น 50 ข้อ!`
+              );
+            }}
+          >
+            <Crown size={14} aria-hidden="true" /> เพิ่มเป็น {VIP_MAX_PLAYERS} คน
+          </button>
+        </div>
+      ) : null}
+
       <form onSubmit={handleAdd} style={{ marginBlockEnd: '0.9rem', display: 'grid', gap: '0.6rem' }}>
         <div className="field-row">
           <input
             type="text"
             className="text-input"
-            placeholder="พิมพ์ชื่อเพื่อน เช่น นัท, ฟ้า, ปอนด์..."
+            placeholder={
+              reachedFreeLimit
+                ? `ครบ ${FREE_MAX_PLAYERS} คนแล้ว (กดปุ่มเพื่อปลดล็อก VIP)`
+                : 'พิมพ์ชื่อเพื่อน เช่น นัท, ฟ้า, ปอนด์...'
+            }
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={24}
             aria-label="ชื่อผู้เล่นใหม่"
           />
-          <button type="submit" className="btn btn-primary btn-sm" disabled={!name.trim()}>
-            <Plus size={18} aria-hidden="true" />
-            เพิ่ม
+          <button
+            type="submit"
+            className="btn btn-primary btn-sm"
+            disabled={!reachedFreeLimit && (!name.trim() || reachedMaxLimit)}
+          >
+            {reachedFreeLimit ? (
+              <>
+                <Crown size={16} aria-hidden="true" />
+                VIP
+              </>
+            ) : (
+              <>
+                <Plus size={18} aria-hidden="true" />
+                เพิ่ม
+              </>
+            )}
           </button>
         </div>
 

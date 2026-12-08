@@ -1,12 +1,14 @@
 import React from 'react';
-import { ArrowLeft, Check, ChevronRight, Crown, Eye, Vote } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Crown, Eye, RotateCcw, Vote } from 'lucide-react';
 import { LIKELY_CATEGORIES } from '../data/mostLikelyData';
 import { useRoom } from '../context/RoomContext';
+import { useVip } from '../context/VipContext';
 import { PlayerAvatar } from '../components/PartyGraphics';
 import { RoomPenaltyBar } from './RoomPenaltyBar';
 
 export const RoomMostLikelyGame: React.FC = () => {
   const { room, memberId, isHost, sendAction } = useRoom();
+  const { openVipModal } = useVip();
 
   if (!room) return null;
   const ml = room.mostLikely;
@@ -172,14 +174,38 @@ export const RoomMostLikelyGame: React.FC = () => {
               );
             })}
 
-            {isHost ? (
+            {ml.cardNumber >= ml.totalCount && !room.isVip ? (
+              <div className="action-stack" style={{ marginBlockStart: '0.35rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-lg btn-block"
+                  onClick={() =>
+                    openVipModal(
+                      'ครบโควตาห้องฟรี 20 คำถามแล้ว! ปลดล็อก VIP เพื่อเล่นเพิ่มได้สูงสุด 50 คำถามต่อรอบ'
+                    )
+                  }
+                >
+                  <Crown size={18} aria-hidden="true" /> ปลดล็อก VIP เพิ่มเป็น 50 ข้อ
+                </button>
+                {isHost ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-block"
+                    onClick={() => sendAction({ type: 'likely_next' })}
+                  >
+                    <RotateCcw size={16} aria-hidden="true" /> สับโจทย์เริ่มใหม่ (20 ข้อ)
+                  </button>
+                ) : null}
+              </div>
+            ) : isHost ? (
               <button
                 type="button"
                 className="btn btn-primary btn-lg btn-block"
                 style={{ marginBlockStart: '0.35rem' }}
                 onClick={() => sendAction({ type: 'likely_next' })}
               >
-                ข้อถัดไป <ChevronRight size={19} aria-hidden="true" />
+                {ml.cardNumber >= ml.totalCount ? 'สับโจทย์เริ่มรอบใหม่' : 'ข้อถัดไป'}{' '}
+                <ChevronRight size={19} aria-hidden="true" />
               </button>
             ) : (
               <p style={{ textAlign: 'center', color: 'var(--text-muted)', margin: '0.25rem 0 0', fontSize: '0.86rem' }}>

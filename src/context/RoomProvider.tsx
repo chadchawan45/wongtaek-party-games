@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PUNISHMENT_PRESETS } from './PartyContext';
 import { RoomContext, type RoomConnectionStatus, type RoomContextValue } from './RoomContext';
+import { useVip } from './VipContext';
 import type {
   ClientMessage,
   RoomPublicState,
@@ -48,6 +49,7 @@ function getWsUrl(): string {
 }
 
 export const RoomProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isVip } = useVip();
   const [status, setStatus] = useState<RoomConnectionStatus>('disconnected');
   const [room, setRoom] = useState<RoomPublicState | null>(null);
   const [memberId, setMemberId] = useState<string | null>(null);
@@ -233,10 +235,17 @@ export const RoomProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const createRoom = useCallback(
     (name: string, avatar: string) => {
-      connectAndSend({ type: 'create_room', name, avatar });
+      connectAndSend({ type: 'create_room', name, avatar, isVip });
     },
-    [connectAndSend]
+    [connectAndSend, isVip]
   );
+
+  // If the player unlocks VIP while already in a non-VIP room, upgrade the live room automatically
+  useEffect(() => {
+    if (isVip && room && !room.isVip && wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'upgrade_room_vip' } satisfies ClientMessage));
+    }
+  }, [isVip, room]);
 
   const joinRoom = useCallback(
     (code: string, name: string, avatar: string) => {

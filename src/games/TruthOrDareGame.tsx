@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import {
   Check,
+  Crown,
   Dices,
   Flame,
-  Lock,
   MessageCircleQuestion,
   Plus,
   RefreshCw,
+  RotateCcw,
   Shuffle,
   Skull,
   Snowflake,
@@ -17,7 +18,7 @@ import type { HeatLevel, TruthOrDarePrompt } from '../types/party';
 import { createId, pickRandom } from '../utils/shuffle';
 import { soundEngine } from '../utils/sound';
 import { useParty } from '../context/PartyContext';
-import { useVip } from '../context/VipContext';
+import { FREE_QUESTION_LIMIT, useVip, VIP_QUESTION_LIMIT } from '../context/VipContext';
 import { PlayerAvatar } from '../components/PartyGraphics';
 import { NativeDialog } from '../components/NativeDialog';
 import { PenaltyQuickBar } from '../components/PenaltyQuickBar';
@@ -55,7 +56,11 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
 
   const [customPrompts, setCustomPrompts] = useState<TruthOrDarePrompt[]>(() => loadCustomPrompts());
   const [usedIds, setUsedIds] = useState<string[]>([]);
+  const [questionsPlayed, setQuestionsPlayed] = useState(0);
   const [activePrompt, setActivePrompt] = useState<TruthOrDarePrompt | null>(null);
+
+  const questionLimit = isVip ? VIP_QUESTION_LIMIT : FREE_QUESTION_LIMIT;
+  const reachedLimit = questionsPlayed >= questionLimit && !activePrompt;
 
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [newType, setNewType] = useState<'truth' | 'dare'>('dare');
@@ -70,11 +75,6 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
   const currentPlayer = players[playerIndex % Math.max(1, players.length)];
 
   const toggleLevel = (lvl: HeatLevel) => {
-    if (lvl === 'spicy' && !isVip) {
-      soundEngine.playTap();
-      openVipModal('ปลดล็อกโหมดแซ่บ 18+ เพื่อเข้าถึงคำถามและคำท้าสุดเดือดครบทุกข้อ!');
-      return;
-    }
     soundEngine.playTap();
     setSelectedLevels((prev) => {
       if (prev.includes(lvl)) {
@@ -109,7 +109,14 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
     }, 80);
   };
 
-  const drawPrompt = (choice: 'truth' | 'dare' | 'random') => {
+  const drawPrompt = (choice: 'truth' | 'dare' | 'random', isReroll = false) => {
+    if (!isReroll && questionsPlayed >= questionLimit) {
+      soundEngine.playTap();
+      if (!isVip) {
+        openVipModal(`โหมดฟรีเล่นได้ ${FREE_QUESTION_LIMIT} คำถามต่อรอบ — ปลดล็อก VIP เพื่อเพิ่มเป็น ${VIP_QUESTION_LIMIT} คำถาม!`);
+      }
+      return;
+    }
     const type = choice === 'random' ? (Math.random() < 0.5 ? 'truth' : 'dare') : choice;
     const matching = allPrompts.filter(
       (p) => p.type === type && selectedLevels.includes(p.level)
@@ -125,6 +132,16 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
     soundEngine.playCardFlip();
     setActivePrompt(picked);
     setUsedIds((prev) => [...prev, picked.id]);
+    if (!isReroll) {
+      setQuestionsPlayed((c) => c + 1);
+    }
+  };
+
+  const resetRound = () => {
+    soundEngine.playShuffle();
+    setQuestionsPlayed(0);
+    setUsedIds([]);
+    setActivePrompt(null);
   };
 
   const handleComplete = (accepted: boolean) => {
@@ -212,7 +229,6 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
             >
               <HeatIcon level={lvl} />
               <span>{meta.label}</span>
-              {lvl === 'spicy' && !isVip ? <Lock size={12} aria-label="สำหรับ VIP" /> : null}
             </button>
           );
         })}
@@ -223,6 +239,10 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
           activePrompt ? (activePrompt.type === 'truth' ? 'is-truth' : 'is-dare') : ''
         }`}
       >
+        <span className="rule-chip">
+          ข้อที่ {Math.min(questionsPlayed, questionLimit)} / {questionLimit}
+        </span>
+
         {currentPlayer ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
             <span className="rule-chip rule-chip-amber" style={{ fontSize: '0.96rem', paddingInlineStart: '0.35rem' }}>
@@ -241,7 +261,31 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
           </div>
         ) : null}
 
-        {!activePrompt ? (
+        {reachedLimit ? (
+          <>
+            <h2 className="prompt-text">
+              {isVip
+                ? `เล่นครบ ${VIP_QUESTION_LIMIT} คำถามแล้ว!`
+                : `ครบโควตาฟรี ${FREE_QUESTION_LIMIT} คำถามแล้ว!`}
+            </h2>
+            {!isVip ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-lg btn-block"
+                onClick={() =>
+                  openVipModal(
+                    `ปลดล็อก VIP เพื่อเพิ่มโควตาจาก ${FREE_QUESTION_LIMIT} เป็น ${VIP_QUESTION_LIMIT} คำถามต่อรอบ!`
+                  )
+                }
+              >
+                <Crown size={18} aria-hidden="true" /> ปลดล็อก VIP เล่นเพิ่มได้ถึง {VIP_QUESTION_LIMIT} ข้อ
+              </button>
+            ) : null}
+            <button type="button" className="btn btn-secondary btn-block" onClick={resetRound}>
+              <RotateCcw size={16} aria-hidden="true" /> สับกองเริ่มรอบใหม่
+            </button>
+          </>
+        ) : !activePrompt ? (
           <>
             <h2 className="prompt-text">จะเลือก กล้า หรือ ท้า?</h2>
             <div className="action-stack two-col">
@@ -309,7 +353,7 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              onClick={() => drawPrompt(activePrompt.type)}
+              onClick={() => drawPrompt(activePrompt.type, true)}
             >
               <RefreshCw size={14} aria-hidden="true" /> เปลี่ยนข้อ
             </button>

@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronRight, Lock, Plus, Shuffle } from 'lucide-react';
+import { ChevronRight, Crown, Plus, RotateCcw, Shuffle } from 'lucide-react';
 import { DEFAULT_NEVER_PROMPTS, NEVER_CATEGORIES } from '../data/neverHaveIEverData';
 import type { NeverCategory, NeverPrompt } from '../types/party';
 import { createId, shuffleArray } from '../utils/shuffle';
 import { soundEngine } from '../utils/sound';
-import { useVip } from '../context/VipContext';
+import { FREE_QUESTION_LIMIT, useVip, VIP_QUESTION_LIMIT } from '../context/VipContext';
 import { NativeDialog } from '../components/NativeDialog';
 import { PenaltyQuickBar } from '../components/PenaltyQuickBar';
 
@@ -42,12 +42,11 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
     [customPrompts]
   );
 
+  const questionLimit = isVip ? VIP_QUESTION_LIMIT : FREE_QUESTION_LIMIT;
+  const visibleLimit = Math.max(1, Math.min(deck.length, questionLimit));
+  const atQuotaEnd = cardIndex + 1 >= visibleLimit;
+
   const handleChangeCategory = (nextCat: NeverCategory) => {
-    if (nextCat === 'spicy' && !isVip) {
-      soundEngine.playTap();
-      openVipModal('ปลดล็อกหมวดแซ่บ 18+ ด้วยแพ็ก VIP วงแตก!');
-      return;
-    }
     soundEngine.playTap();
     setCategory(nextCat);
     const filtered =
@@ -57,15 +56,23 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
   };
 
   const handleNext = () => {
-    soundEngine.playCardFlip();
-    if (cardIndex + 1 < deck.length) {
+    if (cardIndex + 1 < visibleLimit) {
+      soundEngine.playCardFlip();
       setCardIndex((i) => i + 1);
-    } else {
-      const filtered =
-        category === 'all' ? allPrompts : allPrompts.filter((p) => p.category === category);
-      setDeck(shuffleArray(filtered));
-      setCardIndex(0);
+      return;
     }
+    if (!isVip && deck.length > FREE_QUESTION_LIMIT) {
+      soundEngine.playTap();
+      openVipModal(
+        `โหมดฟรีเล่นได้ ${FREE_QUESTION_LIMIT} คำถามต่อรอบ — ปลดล็อก VIP เพื่อเพิ่มเป็น ${VIP_QUESTION_LIMIT} คำถาม!`
+      );
+      return;
+    }
+    soundEngine.playShuffle();
+    const filtered =
+      category === 'all' ? allPrompts : allPrompts.filter((p) => p.category === category);
+    setDeck(shuffleArray(filtered));
+    setCardIndex(0);
   };
 
   const handleAddCustom = (e: React.FormEvent) => {
@@ -141,14 +148,13 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
             onClick={() => handleChangeCategory(cat.id)}
           >
             {cat.label}
-            {cat.id === 'spicy' && !isVip ? <Lock size={12} aria-label="สำหรับ VIP" /> : null}
           </button>
         ))}
       </div>
 
       <div className="prompt-showcase" style={{ borderColor: 'rgba(168, 85, 247, 0.45)' }}>
         <span className="rule-chip">
-          {Math.min(cardIndex + 1, deck.length)} / {deck.length}
+          {Math.min(cardIndex + 1, visibleLimit)} / {visibleLimit}
         </span>
 
         <p className="prompt-text">{activeCard?.text ?? 'พร้อมเริ่ม!'}</p>
@@ -157,9 +163,33 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
           ใครที่ <strong>เคยทำ</strong> สารภาพแล้วรับบทลงโทษเลย
         </p>
 
-        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={handleNext}>
-          ข้อถัดไป <ChevronRight size={20} aria-hidden="true" />
-        </button>
+        {atQuotaEnd && !isVip && deck.length > FREE_QUESTION_LIMIT ? (
+          <div className="action-stack" style={{ inlineSize: '100%' }}>
+            <button
+              type="button"
+              className="btn btn-primary btn-lg btn-block"
+              onClick={() =>
+                openVipModal(
+                  `ปลดล็อก VIP เพื่อเล่นเพิ่มจาก ${FREE_QUESTION_LIMIT} เป็น ${VIP_QUESTION_LIMIT} คำถามต่อรอบ!`
+                )
+              }
+            >
+              <Crown size={18} aria-hidden="true" /> ปลดล็อก VIP เพิ่มเป็น {VIP_QUESTION_LIMIT} ข้อ
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-block"
+              onClick={() => handleChangeCategory(category)}
+            >
+              <RotateCcw size={16} aria-hidden="true" /> สับกองเริ่มใหม่ ({FREE_QUESTION_LIMIT} ข้อ)
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={handleNext}>
+            {atQuotaEnd ? 'สับกองเริ่มรอบใหม่' : 'ข้อถัดไป'}{' '}
+            <ChevronRight size={20} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       <PenaltyQuickBar />

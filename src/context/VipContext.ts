@@ -1,5 +1,10 @@
 import { createContext, useContext } from 'react';
 
+export const FREE_QUESTION_LIMIT = 20;
+export const VIP_QUESTION_LIMIT = 50;
+export const FREE_MAX_PLAYERS = 5;
+export const VIP_MAX_PLAYERS = 16;
+
 export interface VipContextValue {
   isVip: boolean;
   vipModalOpen: boolean;
