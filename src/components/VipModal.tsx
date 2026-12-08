@@ -2,30 +2,56 @@ import React, { useState } from 'react';
 import {
   AlertCircle,
   Check,
+  ChevronRight,
   Crown,
-  ExternalLink,
   KeyRound,
   Layers,
   PlusCircle,
   ShieldCheck,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { useVip } from '../context/VipContext';
 import { NativeDialog } from './NativeDialog';
+import { soundEngine } from '../utils/sound';
 
-const STRIPE_VIP_URL = (import.meta.env.VITE_STRIPE_VIP_URL as string | undefined) ?? '';
-const SUPPORT_CONTACT =
-  (import.meta.env.VITE_SUPPORT_CONTACT as string | undefined) ?? 'LINE / ช่องทางติดต่อผู้ดูแลเว็บ';
+interface VipModalProps {
+  onOpenVipStore: () => void;
+}
 
-export const VipModal: React.FC = () => {
-  const { isVip, vipModalOpen, vipReason, siteConfig, closeVipModal, redeemCode, deactivateVip } =
-    useVip();
-  const stripeUrl = siteConfig.stripeVipUrl.trim() || STRIPE_VIP_URL;
-  const supportContact = siteConfig.supportContact.trim() || SUPPORT_CONTACT;
+function formatExpiryLabel(iso: string | null): string {
+  if (!iso) return 'สมาชิก VIP ถาวร (ไม่มีวันหมดอายุ)';
+  try {
+    return `ใช้งานได้ถึง ${new Intl.DateTimeFormat('th-TH', {
+      day: '2-digit',
+      month: 'short',
+      year: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(iso))}`;
+  } catch {
+    return iso;
+  }
+}
+
+export const VipModal: React.FC<VipModalProps> = ({ onOpenVipStore }) => {
+  const {
+    isVip,
+    vipLabel,
+    vipExpiresAt,
+    vipModalOpen,
+    vipReason,
+    siteConfig,
+    closeVipModal,
+    redeemCode,
+    deactivateVip,
+  } = useVip();
   const [codeInput, setCodeInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [justUnlocked, setJustUnlocked] = useState(false);
+
+  const enabledPlans = siteConfig.plans.filter((p) => p.enabled);
 
   const handleRedeem = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,8 +123,9 @@ export const VipModal: React.FC = () => {
               <Crown size={24} aria-hidden="true" />
             </span>
             <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.2rem' }}>
-              {justUnlocked ? 'ปลดล็อก VIP เรียบร้อยแล้ว!' : 'สถานะของคุณ: VIP วงแตก'}
+              {justUnlocked ? 'ปลดล็อก VIP เรียบร้อยแล้ว!' : `สถานะของคุณ: ${vipLabel ?? 'VIP วงแตก'}`}
             </strong>
+            <span className="rule-chip rule-chip-amber">{formatExpiryLabel(vipExpiresAt)}</span>
             <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
               ปลดล็อก {siteConfig.vipQuestionLimit} คำถามต่อรอบ, เพิ่มสมาชิกได้สูงสุด{' '}
               {siteConfig.vipMaxPlayers} คน และซ่อนโฆษณาทั้งหมดแล้ว ขอบคุณที่สนับสนุนครับ!
@@ -171,33 +198,40 @@ export const VipModal: React.FC = () => {
               </ul>
             </div>
 
-            {/* Automated Checkout Link (when Stripe/PromptPay link is configured) */}
-            {stripeUrl ? (
-              <a
-                href={stripeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+            {/* 4-Tier Mini Price Strip + Go to Auto Wallet Checkout Button */}
+            <div style={{ display: 'grid', gap: '0.55rem' }}>
+              <div className="vip-mini-prices">
+                {enabledPlans.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="vip-mini-price-pill"
+                    onClick={() => {
+                      soundEngine.playTap();
+                      closeVipModal();
+                      onOpenVipStore();
+                    }}
+                  >
+                    <span>{p.name.replace(/^VIP\s*/, '')}</span>
+                    <strong>{p.price}.-</strong>
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
                 className="btn btn-primary btn-lg btn-block"
-                style={{ textDecoration: 'none' }}
-              >
-                <Crown size={18} aria-hidden="true" />
-                <span>สมัคร VIP ผ่าน PromptPay / บัตร</span>
-                <ExternalLink size={16} aria-hidden="true" />
-              </a>
-            ) : (
-              <div
-                style={{
-                  padding: '0.75rem 0.9rem',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border-subtle)',
-                  fontSize: '0.84rem',
-                  color: 'var(--text-secondary)',
+                onClick={() => {
+                  soundEngine.playTap();
+                  closeVipModal();
+                  onOpenVipStore();
                 }}
               >
-                ติดต่อรับรหัสปลดล็อก VIP ผ่าน <strong>{supportContact}</strong> แล้วนำรหัสมากรอกด้านล่างได้เลย
-              </div>
-            )}
+                <Wallet size={18} aria-hidden="true" />
+                <span>ชำระผ่านวอเล็ท / พร้อมเพย์ (รับรหัสออโต้)</span>
+                <ChevronRight size={17} aria-hidden="true" />
+              </button>
+            </div>
 
             {/* Redeem VIP Code Form */}
             <form onSubmit={handleRedeem} style={{ display: 'grid', gap: '0.55rem' }}>

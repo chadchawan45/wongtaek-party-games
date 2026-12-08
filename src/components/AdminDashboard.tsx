@@ -16,6 +16,7 @@ import {
   Play,
   Plus,
   Radio,
+  Receipt,
   RefreshCw,
   Save,
   Settings,
@@ -23,14 +24,18 @@ import {
   Sliders,
   Trash2,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import type {
   AdminOverviewResponse,
   AdminPromptRecord,
   ManagedPromptGame,
+  PaymentSecretsConfig,
   SiteConfig,
+  SlipProviderMode,
   VipCodeRecord,
+  VipOrderRecord,
 } from '../types/admin';
 import type { HeatLevel, LikelyCategory, NeverCategory } from '../types/party';
 import { DEFAULT_TRUTH_OR_DARE, HEAT_LEVEL_META } from '../data/truthOrDareData';
@@ -38,20 +43,23 @@ import { DEFAULT_NEVER_PROMPTS, NEVER_CATEGORIES } from '../data/neverHaveIEverD
 import { LIKELY_CATEGORIES, MOST_LIKELY_PROMPTS } from '../data/mostLikelyData';
 import { TIME_BOMB_CATEGORIES } from '../data/timeBombData';
 import { useVip } from '../context/VipContext';
+import { detectPromptPayType } from '../utils/promptPayQr';
 import { CopyButton } from './CopyButton';
+import { NativeDialog } from './NativeDialog';
 import { soundEngine } from '../utils/sound';
 
 interface AdminDashboardProps {
   onBackHome: () => void;
 }
 
-type AdminTabId = 'overview' | 'vip' | 'prompts' | 'settings';
+type AdminTabId = 'overview' | 'orders' | 'vip' | 'prompts' | 'settings';
 
 const ADMIN_TABS: { id: AdminTabId; label: string; icon: React.ReactNode }[] = [
-  { id: 'overview', label: 'ภาพรวม & ห้องสด', icon: <Radio size={15} aria-hidden="true" /> },
+  { id: 'overview', label: 'ภาพรวม', icon: <Radio size={15} aria-hidden="true" /> },
+  { id: 'orders', label: 'ออเดอร์ & สลิป', icon: <Receipt size={15} aria-hidden="true" /> },
   { id: 'vip', label: 'รหัส VIP', icon: <KeyRound size={15} aria-hidden="true" /> },
   { id: 'prompts', label: 'คลังคำถาม', icon: <Layers size={15} aria-hidden="true" /> },
-  { id: 'settings', label: 'ตั้งค่าเว็บ', icon: <Settings size={15} aria-hidden="true" /> },
+  { id: 'settings', label: 'ตั้งค่า & วอเล็ท', icon: <Settings size={15} aria-hidden="true" /> },
 ];
 
 const GAME_LABELS: Record<string, string> = {
@@ -113,11 +121,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
   const [activeTab, setActiveTab] = useState<AdminTabId>('overview');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
+  // Order slip preview dialog
+  const [previewOrder, setPreviewOrder] = useState<VipOrderRecord | null>(null);
+  const [orderActionId, setOrderActionId] = useState<string | null>(null);
+
   // VIP generator form
   const [newCode, setNewCode] = useState('');
   const [newCodeNote, setNewCodeNote] = useState('');
   const [newCodeMaxUses, setNewCodeMaxUses] = useState<number>(1);
-  const [newCodeDays, setNewCodeDays] = useState<string>('');
+  const [newCodeDurationDays, setNewCodeDurationDays] = useState<string>('1');
   const [vipBusy, setVipBusy] = useState(false);
 
   // Prompt manager form
@@ -132,6 +144,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
 
   // Settings form
   const [configDraft, setConfigDraft] = useState<SiteConfig | null>(null);
+  const [secretsDraft, setSecretsDraft] = useState<PaymentSecretsConfig | null>(null);
   const [savingConfig, setSavingConfig] = useState(false);
 
   const tabRefs = useRef<Partial<Record<AdminTabId, HTMLButtonElement | null>>>({});
@@ -155,6 +168,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
       const data = (await res.json()) as AdminOverviewResponse;
       setOverview(data);
       setConfigDraft((prev) => prev ?? data.config);
+      setSecretsDraft((prev) => prev ?? data.paymentSecrets);
     } finally {
       setLoadingOverview(false);
     }
@@ -213,6 +227,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
     setAuthenticated(false);
     setOverview(null);
     setConfigDraft(null);
+    setSecretsDraft(null);
   };
 
   const selectTab = (next: AdminTabId) => {
@@ -236,11 +251,50 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
     }
   };
 
-  // ==================== VIP ACTIONS ====================
+  // ==================== ORDER ACTIONS ====================
+  const handleApproveOrder = async (orderId: string) => {
+    setOrderActionId(orderId);
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}/approve`, {
+        method: 'POST',
+      });
+      const data = (await res.json()) as { ok?: boolean; order?: VipOrderRecord };
+      if (data.ok && data.order) {
+        soundEngine.playSuccess();
+        showToast(`อนุมัติแล้ว! ออกรหัส ${data.order.vipCode ?? ''} ส่งลูกค้าอัตโนมัติ`);
+        setPreviewOrder(null);
+        await loadOverview();
+      }
+    } finally {
+      setOrderActionId(null);
+    }
+  };
+
+  const handleRejectOrder = async (orderId: string) => {
+    setOrderActionId(orderId);
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}/reject`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: 'ไม่พบยอดโอนหรือสลิปไม่ตรงกับแพ็กเกจ' }),
+      });
+      if (res.ok) {
+        soundEngine.playTap();
+        showToast('ปฏิเสธออเดอร์แล้ว');
+        setPreviewOrder(null);
+        await loadOverview();
+      }
+    } finally {
+      setOrderActionId(null);
+    }
+  };
+
+  // ==================== VIP CODE ACTIONS ====================
   const handleCreateVipCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setVipBusy(true);
     try {
+      const durationDays = newCodeDurationDays ? Number(newCodeDurationDays) : null;
       const res = await fetch('/api/admin/vip-codes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -248,7 +302,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
           code: newCode.trim() || undefined,
           note: newCodeNote.trim(),
           maxUses: newCodeMaxUses,
-          expiresInDays: newCodeDays ? Number(newCodeDays) : null,
+          durationDays,
         }),
       });
       const data = (await res.json()) as { ok?: boolean; record?: VipCodeRecord; message?: string };
@@ -366,19 +420,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
   // ==================== SETTINGS ACTIONS ====================
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!configDraft) return;
+    if (!configDraft || !secretsDraft) return;
     setSavingConfig(true);
     try {
       const res = await fetch('/api/admin/config', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(configDraft),
+        body: JSON.stringify({
+          config: configDraft,
+          paymentSecrets: secretsDraft,
+        }),
       });
-      const data = (await res.json()) as { ok?: boolean; config?: SiteConfig };
+      const data = (await res.json()) as {
+        ok?: boolean;
+        config?: SiteConfig;
+        paymentSecrets?: PaymentSecretsConfig;
+      };
       if (data.ok && data.config) {
         soundEngine.playSuccess();
         setConfigDraft(data.config);
-        showToast('บันทึกการตั้งค่าเว็บแล้ว (มีผลทันที)');
+        if (data.paymentSecrets) setSecretsDraft(data.paymentSecrets);
+        showToast('บันทึกการตั้งค่าเว็บและวอเล็ทแล้ว (มีผลทันที)');
         await Promise.all([loadOverview(), refreshPublicBootstrap()]);
       }
     } finally {
@@ -414,7 +476,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
             <h1 id="admin-login-heading" className="game-page-title">
               ระบบหลังบ้าน WONG TAEK
             </h1>
-            <p className="game-page-sub">กรอกรหัสผ่านผู้ดูแลเพื่อจัดการรหัส VIP, ห้องสด และคำถาม</p>
+            <p className="game-page-sub">กรอกรหัสผ่านผู้ดูแลเพื่อจัดการออเดอร์, รหัส VIP และคำถาม</p>
           </div>
         </div>
 
@@ -479,6 +541,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
 
   const filteredPrompts = (overview?.prompts ?? []).filter((p) => p.game === promptGame);
   const currentPromptGameMeta = PROMPT_GAMES.find((g) => g.id === promptGame) ?? PROMPT_GAMES[0];
+  const pendingOrdersCount = overview?.stats.pendingOrders ?? 0;
+  const detectedWalletKind = configDraft ? detectPromptPayType(configDraft.walletPromptPayId) : null;
 
   return (
     <div className="admin-shell">
@@ -538,7 +602,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
         </div>
       </div>
 
-      {/* Security reminder when default password is still active */}
       {overview?.usingDefaultPassword ? (
         <div className="admin-alert-bar" role="status">
           <AlertTriangle size={16} aria-hidden="true" />
@@ -569,6 +632,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
             >
               {tab.icon}
               <span>{tab.label}</span>
+              {tab.id === 'orders' && pendingOrdersCount > 0 ? (
+                <span className="admin-tab-badge">{pendingOrdersCount}</span>
+              ) : null}
             </button>
           );
         })}
@@ -579,6 +645,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
         <section role="tabpanel" aria-labelledby="admin-tab-overview" className="admin-panel-stack">
           <div className="admin-kpi-grid">
             <div className="admin-kpi-card">
+              <span className="admin-kpi-label">ยอดขาย VIP รวม</span>
+              <strong className="admin-kpi-value" style={{ color: '#ffd166' }}>
+                {overview?.stats.totalRevenue ?? 0}฿
+              </strong>
+            </div>
+            <div className="admin-kpi-card">
+              <span className="admin-kpi-label">สลิปรออนุมัติ</span>
+              <strong className="admin-kpi-value" style={{ color: '#ff7ab0' }}>
+                {pendingOrdersCount}
+              </strong>
+            </div>
+            <div className="admin-kpi-card">
               <span className="admin-kpi-label">ห้องออนไลน์สด</span>
               <strong className="admin-kpi-value" style={{ color: '#22d3ee' }}>
                 {overview?.stats.liveRooms ?? 0}
@@ -588,18 +666,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
               <span className="admin-kpi-label">ผู้เล่นในห้องสด</span>
               <strong className="admin-kpi-value" style={{ color: '#34d399' }}>
                 {overview?.stats.onlinePlayers ?? 0}
-              </strong>
-            </div>
-            <div className="admin-kpi-card">
-              <span className="admin-kpi-label">โค้ด VIP ที่ใช้ได้</span>
-              <strong className="admin-kpi-value" style={{ color: '#ffd166' }}>
-                {overview?.stats.activeVipCodes ?? 0}
-              </strong>
-            </div>
-            <div className="admin-kpi-card">
-              <span className="admin-kpi-label">ยอดปลดล็อกรวม</span>
-              <strong className="admin-kpi-value" style={{ color: '#ff7ab0' }}>
-                {overview?.stats.totalRedemptions ?? 0}
               </strong>
             </div>
           </div>
@@ -682,7 +748,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
             )}
           </div>
 
-          {/* Recent VIP redemptions */}
           <div className="surface-card" style={{ display: 'grid', gap: '0.65rem' }}>
             <h2 className="hub-section-title">ประวัติการกรอกรหัส VIP ล่าสุด</h2>
             {overview && overview.recentRedemptions.length > 0 ? (
@@ -715,7 +780,129 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
         </section>
       ) : null}
 
-      {/* TAB 2: VIP CODES MANAGER */}
+      {/* TAB 2: ORDERS & SLIPS */}
+      {activeTab === 'orders' ? (
+        <section role="tabpanel" aria-labelledby="admin-tab-orders" className="admin-panel-stack">
+          <div className="admin-kpi-grid">
+            <div className="admin-kpi-card">
+              <span className="admin-kpi-label">ยอดขายรวม</span>
+              <strong className="admin-kpi-value" style={{ color: '#ffd166' }}>
+                {overview?.stats.totalRevenue ?? 0}฿
+              </strong>
+            </div>
+            <div className="admin-kpi-card">
+              <span className="admin-kpi-label">รอตรวจสอบ</span>
+              <strong className="admin-kpi-value" style={{ color: '#ff7ab0' }}>
+                {overview?.stats.pendingOrders ?? 0}
+              </strong>
+            </div>
+            <div className="admin-kpi-card">
+              <span className="admin-kpi-label">อนุมัติแล้ว</span>
+              <strong className="admin-kpi-value" style={{ color: '#34d399' }}>
+                {overview?.stats.approvedOrders ?? 0}
+              </strong>
+            </div>
+            <div className="admin-kpi-card">
+              <span className="admin-kpi-label">โหมดตรวจสลิป</span>
+              <strong className="admin-kpi-value" style={{ fontSize: '1.05rem', color: '#22d3ee' }}>
+                {overview?.paymentSecrets.slipProvider === 'easyslip'
+                  ? 'EasySlip'
+                  : overview?.paymentSecrets.slipProvider === 'slipok'
+                    ? 'SlipOK'
+                    : 'อนุมัติ 1 คลิก'}
+              </strong>
+            </div>
+          </div>
+
+          <div className="surface-card" style={{ display: 'grid', gap: '0.75rem' }}>
+            <div className="hub-section-row">
+              <h2 className="hub-section-title">รายการแจ้งโอน &amp; สลิปทั้งหมด</h2>
+              <span className="hub-section-count">{overview?.orders.length ?? 0} รายการ</span>
+            </div>
+
+            {overview && overview.orders.length > 0 ? (
+              <div style={{ display: 'grid', gap: '0.65rem' }}>
+                {overview.orders.map((ord) => (
+                  <div key={ord.id} className="admin-order-card">
+                    <button
+                      type="button"
+                      className="admin-slip-thumb-btn"
+                      aria-label="ดูรูปสลิปขนาดเต็ม"
+                      onClick={() => setPreviewOrder(ord)}
+                    >
+                      <img src={ord.slipDataUrl} alt="สลิปโอนเงิน" className="admin-slip-thumb" />
+                    </button>
+
+                    <div style={{ display: 'grid', gap: '0.3rem', minInlineSize: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <strong>
+                          {ord.planName} · {ord.amount}฿
+                        </strong>
+                        <span
+                          className={`rule-chip ${
+                            ord.status === 'approved'
+                              ? 'rule-chip-cyan'
+                              : ord.status === 'rejected'
+                                ? 'rule-chip-danger'
+                                : 'rule-chip-amber'
+                          }`}
+                        >
+                          {ord.status === 'approved'
+                            ? 'อนุมัติแล้ว'
+                            : ord.status === 'rejected'
+                              ? 'ปฏิเสธ'
+                              : 'รออนุมัติ'}
+                        </span>
+                      </div>
+
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        {formatShortDate(ord.createdAt)}
+                        {ord.customerNote ? ` · ${ord.customerNote}` : ''}
+                        {ord.senderName ? ` · ผู้โอน: ${ord.senderName}` : ''}
+                      </div>
+
+                      {ord.vipCode ? (
+                        <div style={{ fontSize: '0.82rem', color: '#ffd166' }}>
+                          ออกรหัส: <code style={{ fontWeight: 700 }}>{ord.vipCode}</code>
+                        </div>
+                      ) : null}
+
+                      {ord.status === 'pending' ? (
+                        <div className="admin-row-actions" style={{ marginBlockStart: '0.25rem' }}>
+                          <button
+                            type="button"
+                            className="btn btn-emerald btn-sm"
+                            disabled={orderActionId === ord.id}
+                            onClick={() => void handleApproveOrder(ord.id)}
+                          >
+                            <Check size={14} aria-hidden="true" />
+                            อนุมัติ &amp; ส่งรหัส
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-rose btn-sm"
+                            disabled={orderActionId === ord.id}
+                            onClick={() => void handleRejectOrder(ord.id)}
+                          >
+                            <X size={14} aria-hidden="true" />
+                            ปฏิเสธ
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                ยังไม่มีรายการแจ้งโอนเข้ามา — เมื่อลูกค้าชำระเงินที่หน้า <code>/vip</code> รายการสลิปจะเด้งขึ้นที่นี่ทันที
+              </p>
+            )}
+          </div>
+        </section>
+      ) : null}
+
+      {/* TAB 3: VIP CODES MANAGER */}
       {activeTab === 'vip' ? (
         <section role="tabpanel" aria-labelledby="admin-tab-vip" className="admin-panel-stack">
           <form onSubmit={handleCreateVipCode} className="surface-card" style={{ display: 'grid', gap: '0.75rem' }}>
@@ -744,7 +931,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                   id="new-vip-note"
                   type="text"
                   className="text-input"
-                  placeholder="เช่น คุณต้น โอนพร้อมเพย์ 59.-"
+                  placeholder="เช่น คุณต้น โอนวอเล็ท 49.-"
                   value={newCodeNote}
                   onChange={(e) => setNewCodeNote(e.target.value)}
                   maxLength={120}
@@ -771,19 +958,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
 
               <div className="validated-field">
                 <label htmlFor="new-vip-days" className="admin-field-label">
-                  วันหมดอายุ
+                  ระยะเวลาสิทธิ์ VIP ที่ได้รับ
                 </label>
                 <select
                   id="new-vip-days"
                   className="select-input"
-                  value={newCodeDays}
-                  onChange={(e) => setNewCodeDays(e.target.value)}
+                  value={newCodeDurationDays}
+                  onChange={(e) => setNewCodeDurationDays(e.target.value)}
                 >
-                  <option value="">ไม่มีวันหมดอายุ (ถาวร)</option>
-                  <option value="1">1 วัน (แพ็กคืนนี้)</option>
-                  <option value="7">7 วัน</option>
-                  <option value="30">30 วัน</option>
-                  <option value="365">1 ปี</option>
+                  <option value="1">1 วัน (20.-)</option>
+                  <option value="7">7 วัน (49.-)</option>
+                  <option value="30">30 วัน (89.-)</option>
+                  <option value="">ถาวร ไม่มีวันหมดอายุ (199.-)</option>
                 </select>
               </div>
             </div>
@@ -815,7 +1001,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                     <th scope="col">รหัส VIP</th>
                     <th scope="col">สถานะ</th>
                     <th scope="col">ใช้แล้ว</th>
-                    <th scope="col">หมดอายุ</th>
+                    <th scope="col">อายุสิทธิ์</th>
                     <th scope="col">โน้ต</th>
                     <th scope="col">จัดการ</th>
                   </tr>
@@ -857,7 +1043,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
                         <td>
                           {rec.usedCount} / {rec.maxUses === 0 ? '∞' : rec.maxUses}
                         </td>
-                        <td>{formatShortDate(rec.expiresAt)}</td>
+                        <td>{rec.durationDays ? `${rec.durationDays} วัน` : 'ถาวร'}</td>
                         <td>{rec.note || '—'}</td>
                         <td>
                           <div className="admin-row-actions">
@@ -889,7 +1075,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
         </section>
       ) : null}
 
-      {/* TAB 3: PROMPTS MANAGER */}
+      {/* TAB 4: PROMPTS MANAGER */}
       {activeTab === 'prompts' ? (
         <section role="tabpanel" aria-labelledby="admin-tab-prompts" className="admin-panel-stack">
           <div className="pill-scroll">
@@ -1088,143 +1274,289 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
         </section>
       ) : null}
 
-      {/* TAB 4: SITE SETTINGS */}
-      {activeTab === 'settings' && configDraft ? (
+      {/* TAB 5: SITE SETTINGS & WALLET AUTO-PAY */}
+      {activeTab === 'settings' && configDraft && secretsDraft ? (
         <section role="tabpanel" aria-labelledby="admin-tab-settings" className="admin-panel-stack">
-          <form onSubmit={handleSaveConfig} className="surface-card" style={{ display: 'grid', gap: '0.85rem' }}>
-            <h2 className="hub-section-title">ตั้งค่าโควตา &amp; การขาย VIP</h2>
+          <form onSubmit={handleSaveConfig} style={{ display: 'grid', gap: '0.85rem' }}>
+            {/* Wallet & Slip Auto-Verify Card */}
+            <div className="surface-card" style={{ display: 'grid', gap: '0.8rem' }}>
+              <h2 className="hub-section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                <Wallet size={17} color="#ffd166" aria-hidden="true" />
+                ตั้งค่ารับเงิน TrueMoney Wallet / พร้อมเพย์อัตโนมัติ
+              </h2>
 
-            <div className="admin-form-grid">
               <div className="validated-field">
-                <label htmlFor="cfg-free-q" className="admin-field-label">
-                  โควตาคำถามฟรี (ข้อ)
+                <label htmlFor="cfg-wallet-id" className="admin-field-label">
+                  เลข TrueMoney e-Wallet (15 หลัก) หรือเบอร์พร้อมเพย์ (10 หลัก)
                 </label>
                 <input
-                  id="cfg-free-q"
-                  type="number"
-                  min={5}
-                  max={100}
+                  id="cfg-wallet-id"
+                  type="text"
+                  inputMode="numeric"
                   className="text-input"
-                  value={configDraft.freeQuestionLimit}
+                  placeholder="เช่น 14000xxxxxxxxxx หรือ 08xxxxxxxx"
+                  value={configDraft.walletPromptPayId}
                   onChange={(e) =>
-                    setConfigDraft({ ...configDraft, freeQuestionLimit: Number(e.target.value) })
+                    setConfigDraft({ ...configDraft, walletPromptPayId: e.target.value })
+                  }
+                />
+                <span className="field-hint">
+                  {detectedWalletKind === 'ewallet'
+                    ? 'ตรวจพบ: TrueMoney e-Wallet ID 15 หลัก (พร้อมสร้าง QR ล็อกยอด)'
+                    : detectedWalletKind === 'mobile'
+                      ? 'ตรวจพบ: เบอร์พร้อมเพย์ 10 หลัก (พร้อมสร้าง QR ล็อกยอด)'
+                      : detectedWalletKind === 'natid'
+                        ? 'ตรวจพบ: เลขบัตร/นิติบุคคล 13 หลัก (พร้อมสร้าง QR ล็อกยอด)'
+                        : 'ดูเลข TrueMoney e-Wallet 15 หลักได้ในแอป TrueMoney → รับเงิน / เติมเงิน → พร้อมเพย์ e-Wallet'}
+                </span>
+              </div>
+
+              <div className="validated-field">
+                <label htmlFor="cfg-wallet-name" className="admin-field-label">
+                  ชื่อบัญชีผู้รับเงิน (แสดงใต้ QR และใช้ตรวจเทียบสลิป)
+                </label>
+                <input
+                  id="cfg-wallet-name"
+                  type="text"
+                  className="text-input"
+                  placeholder="เช่น นายสมชาย ใจดี"
+                  value={configDraft.walletReceiverName}
+                  onChange={(e) =>
+                    setConfigDraft({ ...configDraft, walletReceiverName: e.target.value })
                   }
                 />
               </div>
 
               <div className="validated-field">
-                <label htmlFor="cfg-vip-q" className="admin-field-label">
-                  โควตาคำถาม VIP (ข้อ)
+                <label htmlFor="cfg-slip-provider" className="admin-field-label">
+                  โหมดตรวจสอบสลิป &amp; ส่งรหัสอัตโนมัติ
+                </label>
+                <select
+                  id="cfg-slip-provider"
+                  className="select-input"
+                  value={secretsDraft.slipProvider}
+                  onChange={(e) =>
+                    setSecretsDraft({
+                      ...secretsDraft,
+                      slipProvider: e.target.value as SlipProviderMode,
+                    })
+                  }
+                >
+                  <option value="manual">อนุมัติ 1 คลิกในหลังบ้าน (ฟรี 0% — ลูกค้าได้รหัสอัตโนมัติหลังกดอนุมัติ)</option>
+                  <option value="easyslip">ออโต้ 100% ผ่าน EasySlip API (ตรวจสลิปใน 2 วิ)</option>
+                  <option value="slipok">ออโต้ 100% ผ่าน SlipOK API (ตรวจสลิปใน 2 วิ)</option>
+                </select>
+              </div>
+
+              {secretsDraft.slipProvider !== 'manual' ? (
+                <div className="admin-form-grid">
+                  <div className="validated-field">
+                    <label htmlFor="cfg-slip-key" className="admin-field-label">
+                      {secretsDraft.slipProvider === 'easyslip' ? 'EasySlip Bearer Token' : 'SlipOK API Key'}
+                    </label>
+                    <input
+                      id="cfg-slip-key"
+                      type="password"
+                      autoComplete="off"
+                      className="text-input"
+                      placeholder="วาง API Key ที่นี่..."
+                      value={secretsDraft.slipApiKey}
+                      onChange={(e) =>
+                        setSecretsDraft({ ...secretsDraft, slipApiKey: e.target.value })
+                      }
+                    />
+                  </div>
+                  {secretsDraft.slipProvider === 'slipok' ? (
+                    <div className="validated-field">
+                      <label htmlFor="cfg-slipok-branch" className="admin-field-label">
+                        SlipOK Branch ID
+                      </label>
+                      <input
+                        id="cfg-slipok-branch"
+                        type="text"
+                        className="text-input"
+                        placeholder="เช่น 12345"
+                        value={secretsDraft.slipOkBranchId}
+                        onChange={(e) =>
+                          setSecretsDraft({ ...secretsDraft, slipOkBranchId: e.target.value })
+                        }
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+
+            {/* 4-Plan Pricing Editor */}
+            <div className="surface-card" style={{ display: 'grid', gap: '0.75rem' }}>
+              <h2 className="hub-section-title">ราคาแพ็กเกจ VIP ทั้ง 4 แพ็ก</h2>
+              <div className="admin-form-grid">
+                {configDraft.plans.map((plan, idx) => (
+                  <div
+                    key={plan.id}
+                    style={{
+                      padding: '0.7rem',
+                      borderRadius: 'var(--radius-md)',
+                      background: 'var(--bg-surface)',
+                      border: '1px solid var(--border-subtle)',
+                      display: 'grid',
+                      gap: '0.45rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <strong>{plan.name}</strong>
+                      <span className="rule-chip">
+                        {plan.durationDays ? `${plan.durationDays} วัน` : 'ถาวร'}
+                      </span>
+                    </div>
+                    <div className="field-row">
+                      <input
+                        type="number"
+                        min={1}
+                        max={99999}
+                        className="text-input"
+                        aria-label={`ราคา ${plan.name}`}
+                        value={plan.price}
+                        onChange={(e) => {
+                          const nextPlans = configDraft.plans.map((p, i) =>
+                            i === idx ? { ...p, price: Number(e.target.value) } : p
+                          );
+                          setConfigDraft({ ...configDraft, plans: nextPlans });
+                        }}
+                      />
+                      <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)', flexShrink: 0 }}>
+                        บาท
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Quotas & Site Text */}
+            <div className="surface-card" style={{ display: 'grid', gap: '0.8rem' }}>
+              <h2 className="hub-section-title">ตั้งค่าโควตา &amp; ข้อความหน้าเว็บ</h2>
+
+              <div className="admin-form-grid">
+                <div className="validated-field">
+                  <label htmlFor="cfg-free-q" className="admin-field-label">
+                    โควตาคำถามฟรี (ข้อ)
+                  </label>
+                  <input
+                    id="cfg-free-q"
+                    type="number"
+                    min={5}
+                    max={100}
+                    className="text-input"
+                    value={configDraft.freeQuestionLimit}
+                    onChange={(e) =>
+                      setConfigDraft({ ...configDraft, freeQuestionLimit: Number(e.target.value) })
+                    }
+                  />
+                </div>
+
+                <div className="validated-field">
+                  <label htmlFor="cfg-vip-q" className="admin-field-label">
+                    โควตาคำถาม VIP (ข้อ)
+                  </label>
+                  <input
+                    id="cfg-vip-q"
+                    type="number"
+                    min={10}
+                    max={200}
+                    className="text-input"
+                    value={configDraft.vipQuestionLimit}
+                    onChange={(e) =>
+                      setConfigDraft({ ...configDraft, vipQuestionLimit: Number(e.target.value) })
+                    }
+                  />
+                </div>
+
+                <div className="validated-field">
+                  <label htmlFor="cfg-free-p" className="admin-field-label">
+                    สมาชิกฟรีสูงสุด (คน)
+                  </label>
+                  <input
+                    id="cfg-free-p"
+                    type="number"
+                    min={2}
+                    max={16}
+                    className="text-input"
+                    value={configDraft.freeMaxPlayers}
+                    onChange={(e) =>
+                      setConfigDraft({ ...configDraft, freeMaxPlayers: Number(e.target.value) })
+                    }
+                  />
+                </div>
+
+                <div className="validated-field">
+                  <label htmlFor="cfg-vip-p" className="admin-field-label">
+                    สมาชิก VIP สูงสุด (คน)
+                  </label>
+                  <input
+                    id="cfg-vip-p"
+                    type="number"
+                    min={4}
+                    max={30}
+                    className="text-input"
+                    value={configDraft.vipMaxPlayers}
+                    onChange={(e) =>
+                      setConfigDraft({ ...configDraft, vipMaxPlayers: Number(e.target.value) })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="validated-field">
+                <label htmlFor="cfg-price" className="admin-field-label">
+                  ป้ายราคาเริ่มต้นในหน้าต่าง VIP
                 </label>
                 <input
-                  id="cfg-vip-q"
-                  type="number"
-                  min={10}
-                  max={200}
+                  id="cfg-price"
+                  type="text"
                   className="text-input"
-                  value={configDraft.vipQuestionLimit}
+                  placeholder="เช่น เริ่มต้น 20 บาท"
+                  value={configDraft.vipPriceText}
+                  onChange={(e) => setConfigDraft({ ...configDraft, vipPriceText: e.target.value })}
+                />
+              </div>
+
+              <div className="validated-field">
+                <label htmlFor="cfg-contact" className="admin-field-label">
+                  ช่องทางติดต่อสำรอง (LINE / เพจ)
+                </label>
+                <input
+                  id="cfg-contact"
+                  type="text"
+                  className="text-input"
+                  placeholder="เช่น LINE: @wongtaek"
+                  value={configDraft.supportContact}
                   onChange={(e) =>
-                    setConfigDraft({ ...configDraft, vipQuestionLimit: Number(e.target.value) })
+                    setConfigDraft({ ...configDraft, supportContact: e.target.value })
                   }
                 />
               </div>
 
               <div className="validated-field">
-                <label htmlFor="cfg-free-p" className="admin-field-label">
-                  สมาชิกฟรีสูงสุด (คน)
+                <label htmlFor="cfg-announce" className="admin-field-label">
+                  ข้อความประกาศบนหน้าแรก (เว้นว่างเพื่อซ่อน)
                 </label>
                 <input
-                  id="cfg-free-p"
-                  type="number"
-                  min={2}
-                  max={16}
+                  id="cfg-announce"
+                  type="text"
                   className="text-input"
-                  value={configDraft.freeMaxPlayers}
-                  onChange={(e) =>
-                    setConfigDraft({ ...configDraft, freeMaxPlayers: Number(e.target.value) })
-                  }
+                  placeholder="เช่น VIP เริ่มต้น 20 บาท ชำระวอเล็ทรับรหัสออโต้!"
+                  value={configDraft.announcement}
+                  onChange={(e) => setConfigDraft({ ...configDraft, announcement: e.target.value })}
+                  maxLength={220}
                 />
               </div>
 
-              <div className="validated-field">
-                <label htmlFor="cfg-vip-p" className="admin-field-label">
-                  สมาชิก VIP สูงสุด (คน)
-                </label>
-                <input
-                  id="cfg-vip-p"
-                  type="number"
-                  min={4}
-                  max={30}
-                  className="text-input"
-                  value={configDraft.vipMaxPlayers}
-                  onChange={(e) =>
-                    setConfigDraft({ ...configDraft, vipMaxPlayers: Number(e.target.value) })
-                  }
-                />
-              </div>
+              <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={savingConfig}>
+                <Save size={18} aria-hidden="true" />
+                <span>{savingConfig ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่าทั้งหมด'}</span>
+              </button>
             </div>
-
-            <div className="validated-field">
-              <label htmlFor="cfg-price" className="admin-field-label">
-                ป้ายราคาแพ็ก VIP
-              </label>
-              <input
-                id="cfg-price"
-                type="text"
-                className="text-input"
-                placeholder="เช่น 59 บาท / ปลดล็อกถาวร"
-                value={configDraft.vipPriceText}
-                onChange={(e) => setConfigDraft({ ...configDraft, vipPriceText: e.target.value })}
-              />
-            </div>
-
-            <div className="validated-field">
-              <label htmlFor="cfg-stripe" className="admin-field-label">
-                ลิงก์จ่ายเงิน (Stripe Payment Link / PromptPay / LINE OA)
-              </label>
-              <input
-                id="cfg-stripe"
-                type="url"
-                className="text-input"
-                placeholder="https://buy.stripe.com/..."
-                value={configDraft.stripeVipUrl}
-                onChange={(e) => setConfigDraft({ ...configDraft, stripeVipUrl: e.target.value })}
-              />
-            </div>
-
-            <div className="validated-field">
-              <label htmlFor="cfg-contact" className="admin-field-label">
-                ช่องทางติดต่อรับรหัส VIP (แสดงเมื่อยังไม่ใส่ลิงก์จ่ายเงิน)
-              </label>
-              <input
-                id="cfg-contact"
-                type="text"
-                className="text-input"
-                placeholder="เช่น LINE: @wongtaek"
-                value={configDraft.supportContact}
-                onChange={(e) => setConfigDraft({ ...configDraft, supportContact: e.target.value })}
-              />
-            </div>
-
-            <div className="validated-field">
-              <label htmlFor="cfg-announce" className="admin-field-label">
-                ข้อความประกาศบนหน้าแรก (เว้นว่างเพื่อซ่อน)
-              </label>
-              <input
-                id="cfg-announce"
-                type="text"
-                className="text-input"
-                placeholder="เช่น โปรเปิดวงใหม่ VIP เพียง 59 บาท!"
-                value={configDraft.announcement}
-                onChange={(e) => setConfigDraft({ ...configDraft, announcement: e.target.value })}
-                maxLength={220}
-              />
-            </div>
-
-            <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={savingConfig}>
-              <Save size={18} aria-hidden="true" />
-              <span>{savingConfig ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่าทั้งหมด'}</span>
-            </button>
           </form>
 
           <div className="surface-card" style={{ display: 'grid', gap: '0.4rem', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
@@ -1243,7 +1575,52 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = () => {
         </section>
       ) : null}
 
-      {/* Live Status Toast */}
+      {/* Full-size Slip Preview Dialog */}
+      <NativeDialog
+        open={Boolean(previewOrder)}
+        onClose={() => setPreviewOrder(null)}
+        title={previewOrder ? `สลิป ${previewOrder.planName} (${previewOrder.amount}฿)` : 'สลิป'}
+        footer={
+          previewOrder?.status === 'pending' ? (
+            <>
+              <button
+                type="button"
+                className="btn btn-rose btn-sm"
+                onClick={() => void handleRejectOrder(previewOrder.id)}
+              >
+                <X size={15} aria-hidden="true" /> ปฏิเสธ
+              </button>
+              <button
+                type="button"
+                className="btn btn-emerald btn-sm"
+                onClick={() => void handleApproveOrder(previewOrder.id)}
+              >
+                <Check size={15} aria-hidden="true" /> อนุมัติ &amp; ส่งรหัส
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => setPreviewOrder(null)}>
+              ปิด
+            </button>
+          )
+        }
+      >
+        {previewOrder ? (
+          <div style={{ display: 'grid', gap: '0.7rem', justifyItems: 'center' }}>
+            <img
+              src={previewOrder.slipDataUrl}
+              alt="รูปสลิปขนาดเต็ม"
+              style={{ maxInlineSize: '100%', maxBlockSize: '56dvb', borderRadius: 'var(--radius-md)' }}
+            />
+            <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
+              เวลาแจ้งโอน: {formatShortDate(previewOrder.createdAt)}
+              {previewOrder.customerNote ? ` · โน้ต: ${previewOrder.customerNote}` : ''}
+              {previewOrder.transRef ? ` · Ref: ${previewOrder.transRef}` : ''}
+            </div>
+          </div>
+        ) : null}
+      </NativeDialog>
+
       <div className={`share-toast ${toastMsg ? 'is-visible' : ''}`} role="status">
         {toastMsg}
       </div>

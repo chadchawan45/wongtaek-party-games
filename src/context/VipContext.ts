@@ -8,13 +8,17 @@ export const VIP_MAX_PLAYERS = 16;
 
 export interface VipContextValue {
   isVip: boolean;
+  vipLabel: string | null;
+  vipExpiresAt: string | null;
   vipModalOpen: boolean;
   vipReason: string | null;
   siteConfig: SiteConfig;
   adminPrompts: AdminPromptRecord[];
+  autoVerifyEnabled: boolean;
   refreshPublicBootstrap: () => Promise<void>;
   openVipModal: (reason?: string) => void;
   closeVipModal: () => void;
+  activateVipSession: (info: { label?: string; expiresAt?: string | null }) => void;
   redeemCode: (code: string) => Promise<{ ok: boolean; message?: string }>;
   deactivateVip: () => void;
 }

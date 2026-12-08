@@ -17,6 +17,7 @@ import { RoomGate } from './components/RoomGate';
 import { RoomShell } from './components/RoomShell';
 import { ShareButton } from './components/ShareButton';
 import { VipModal } from './components/VipModal';
+import { VipStorePage } from './components/VipStorePage';
 import { OhanaGame } from './games/OhanaGame';
 import { SpyfallGame } from './games/SpyfallGame';
 import { TruthOrDareGame } from './games/TruthOrDareGame';
@@ -55,6 +56,14 @@ function isAdminPath(): boolean {
   }
 }
 
+function isVipStorePath(): boolean {
+  try {
+    return window.location.pathname.replace(/\/+$/, '') === '/vip';
+  } catch {
+    return false;
+  }
+}
+
 const PartyAppShell: React.FC = () => {
   const { soundEnabled, toggleSound, punishment, players } = useParty();
   const { room } = useRoom();
@@ -63,6 +72,7 @@ const PartyAppShell: React.FC = () => {
   const [initialUrlCode] = useState<string>(() => readRoomCodeFromUrl());
   const [infoPage, setInfoPage] = useState<InfoPageId | null>(() => readInfoPageFromPath());
   const [adminView, setAdminView] = useState<boolean>(() => isAdminPath());
+  const [vipStoreView, setVipStoreView] = useState<boolean>(() => isVipStorePath());
   const [viewMode, setViewMode] = useState<'local' | 'room-gate'>(() =>
     readRoomCodeFromUrl() ? 'room-gate' : 'local'
   );
@@ -74,6 +84,7 @@ const PartyAppShell: React.FC = () => {
     const onPopState = () => {
       setInfoPage(readInfoPageFromPath());
       setAdminView(isAdminPath());
+      setVipStoreView(isVipStorePath());
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -81,7 +92,12 @@ const PartyAppShell: React.FC = () => {
 
   const inActiveRoom = Boolean(room);
   const isAtHome =
-    !inActiveRoom && !adminView && !infoPage && viewMode === 'local' && activeGame === 'hub';
+    !inActiveRoom &&
+    !adminView &&
+    !vipStoreView &&
+    !infoPage &&
+    viewMode === 'local' &&
+    activeGame === 'hub';
 
   const setUrlPath = (path: string) => {
     try {
@@ -95,10 +111,19 @@ const PartyAppShell: React.FC = () => {
 
   const goHome = () => {
     setAdminView(false);
+    setVipStoreView(false);
     setInfoPage(null);
     setViewMode('local');
     setActiveGame('hub');
     setUrlPath('/');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openVipStore = () => {
+    setAdminView(false);
+    setInfoPage(null);
+    setVipStoreView(true);
+    setUrlPath('/vip');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -165,7 +190,7 @@ const PartyAppShell: React.FC = () => {
           )}
 
           <nav className="nav-controls" aria-label="ตั้งค่าด่วน">
-            {!inActiveRoom && !isAtHome && !adminView && !infoPage && viewMode === 'local' ? (
+            {!inActiveRoom && !isAtHome && !adminView && !vipStoreView && !infoPage && viewMode === 'local' ? (
               <>
                 <button
                   type="button"
@@ -231,6 +256,8 @@ const PartyAppShell: React.FC = () => {
       <main className="main-stage">
         {adminView ? (
           <AdminDashboard onBackHome={goHome} />
+        ) : vipStoreView ? (
+          <VipStorePage onStartPlay={goHome} />
         ) : inActiveRoom ? (
           <RoomShell />
         ) : infoPage ? (
@@ -261,7 +288,7 @@ const PartyAppShell: React.FC = () => {
 
       <PlayersModal open={playersModalOpen} onClose={() => setPlayersModalOpen(false)} />
       <PunishmentModal open={punishmentModalOpen} onClose={() => setPunishmentModalOpen(false)} />
-      <VipModal />
+      <VipModal onOpenVipStore={openVipStore} />
     </div>
   );
 };

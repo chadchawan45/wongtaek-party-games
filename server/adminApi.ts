@@ -3,8 +3,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type {
   AdminOverviewResponse,
   ManagedPromptGame,
+  PaymentSecretsConfig,
   PublicBootstrapResponse,
   SiteConfig,
+  VipPlanId,
 } from '../src/types/admin.ts';
 import type { HeatLevel, LikelyCategory, NeverCategory } from '../src/types/party.ts';
 import { adminStore } from './adminStore.ts';
@@ -88,7 +90,12 @@ function isHttpsRequest(req: IncomingMessage): boolean {
   return false;
 }
 
-function sendJson(res: ServerResponse, status: number, payload: unknown, extraHeaders?: Record<string, string>): void {
+function sendJson(
+  res: ServerResponse,
+  status: number,
+  payload: unknown,
+  extraHeaders?: Record<string, string>
+): void {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
@@ -97,12 +104,12 @@ function sendJson(res: ServerResponse, status: number, payload: unknown, extraHe
   res.end(JSON.stringify(payload));
 }
 
-function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+function readJsonBody(req: IncomingMessage, maxBytes = 65536): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     let body = '';
     req.on('data', (chunk) => {
       body += String(chunk);
-      if (body.length > 32768) {
+      if (body.length > maxBytes) {
         req.destroy();
         reject(new Error('Body too large'));
       }
@@ -155,10 +162,8 @@ const VALID_GAMES = new Set<ManagedPromptGame>([
   'time-bomb',
 ]);
 
-/**
- * Handles all /api/public/*, /api/vip/*, and /api/admin/* endpoints.
- * Returns true if the request path was matched and handled.
- */
+const VALID_PLANS = new Set<VipPlanId>(['day1', 'day7', 'day30', 'lifetime']);
+
 export function handleBackendApi(
   req: IncomingMessage,
   res: ServerResponse,
@@ -199,6 +204,7 @@ async function processApi(
     const payload: PublicBootstrapResponse = {
       config: adminStore.getConfig(),
       prompts: adminStore.getPrompts(),
+      autoVerifyEnabled: adminStore.isAutoVerifyEnabled(),
     };
     sendJson(res, 200, payload);
     return;
@@ -218,6 +224,59 @@ async function processApi(
     } catch {
       sendJson(res, 400, { valid: false, message: 'ข้อมูลไม่ถูกต้อง' });
     }
+    return;
+  }
+
+  // ==================== VIP WALLET ORDER SUBMIT ====================
+  if (pathname === '/api/vip/order' && method === 'POST') {
+    try {
+      const body = await readJsonBody(req, 1_600_000);
+      const planId = typeof body.planId === 'string' ? (body.planId as VipPlanId) : null;
+      const slipDataUrl = typeof body.slipDataUrl === 'string' ? body.slipDataUrl : '';
+      const customerNote = typeof body.customerNote === 'string' ? body.customerNote : '';
+      if (!planId || !VALID_PLANS.has(planId)) {
+        sendJson(res, 400, { ok: false, message: 'กรุณาเลือกแพ็กเกจ VIP' });
+        return;
+      }
+      const result = await adminStore.submitVipOrder({ planId, slipDataUrl, customerNote });
+      if (!result.ok || !result.order) {
+        sendJson(res, 400, { ok: false, message: result.message ?? 'ส่งสลิปไม่สำเร็จ' });
+        return;
+      }
+      sendJson(res, 201, {
+        ok: true,
+        orderId: result.order.id,
+        status: result.order.status,
+        planName: result.order.planName,
+        amount: result.order.amount,
+        vipCode: result.order.vipCode,
+        vipExpiresAt: result.order.vipExpiresAt,
+      });
+    } catch {
+      sendJson(res, 400, { ok: false, message: 'ขนาดไฟล์สลิปใหญ่เกินไปหรือข้อมูลไม่ถูกต้อง' });
+    }
+    return;
+  }
+
+  // ==================== VIP ORDER STATUS POLLING ====================
+  const publicOrderMatch = pathname.match(/^\/api\/vip\/order\/([^/]+)$/);
+  if (publicOrderMatch && method === 'GET') {
+    const orderId = decodeURIComponent(publicOrderMatch[1]);
+    const order = adminStore.getOrderById(orderId);
+    if (!order) {
+      sendJson(res, 404, { ok: false, message: 'ไม่พบคำสั่งซื้อนี้' });
+      return;
+    }
+    sendJson(res, 200, {
+      ok: true,
+      orderId: order.id,
+      status: order.status,
+      planName: order.planName,
+      amount: order.amount,
+      vipCode: order.vipCode,
+      vipExpiresAt: order.vipExpiresAt,
+      rejectReason: order.rejectReason,
+    });
     return;
   }
 
@@ -292,6 +351,7 @@ async function processApi(
   if (pathname === '/api/admin/overview' && method === 'GET') {
     const rooms = engine.getLiveRoomsSummary();
     const vipCodes = adminStore.getVipCodes();
+    const orders = adminStore.getOrders();
     const prompts = adminStore.getPrompts();
     const recentRedemptions = adminStore.getRedemptions();
     const now = Date.now();
@@ -302,6 +362,10 @@ async function processApi(
         (c.maxUses === 0 || c.usedCount < c.maxUses)
     ).length;
 
+    const pendingOrders = orders.filter((o) => o.status === 'pending').length;
+    const approvedOrders = orders.filter((o) => o.status === 'approved');
+    const totalRevenue = approvedOrders.reduce((sum, o) => sum + o.amount, 0);
+
     const overview: AdminOverviewResponse = {
       storageMode: adminStore.storageMode,
       usingDefaultPassword: isUsingDefaultPassword(),
@@ -311,14 +375,47 @@ async function processApi(
         activeVipCodes,
         totalRedemptions: vipCodes.reduce((sum, c) => sum + c.usedCount, 0),
         adminPromptsCount: prompts.length,
+        pendingOrders,
+        approvedOrders: approvedOrders.length,
+        totalRevenue,
       },
       rooms,
       vipCodes,
+      orders,
       recentRedemptions: recentRedemptions.slice(0, 20),
       config: adminStore.getConfig(),
+      paymentSecrets: adminStore.getPaymentSecrets(),
       prompts,
     };
     sendJson(res, 200, overview);
+    return;
+  }
+
+  // POST /api/admin/orders/:id/approve
+  const approveMatch = pathname.match(/^\/api\/admin\/orders\/([^/]+)\/approve$/);
+  if (approveMatch && method === 'POST') {
+    const orderId = decodeURIComponent(approveMatch[1]);
+    const approved = await adminStore.approveOrder(orderId);
+    if (!approved) {
+      sendJson(res, 404, { ok: false, message: 'ไม่พบออเดอร์หรือออเดอร์นี้ถูกจัดการไปแล้ว' });
+      return;
+    }
+    sendJson(res, 200, { ok: true, order: approved });
+    return;
+  }
+
+  // POST /api/admin/orders/:id/reject
+  const rejectMatch = pathname.match(/^\/api\/admin\/orders\/([^/]+)\/reject$/);
+  if (rejectMatch && method === 'POST') {
+    const orderId = decodeURIComponent(rejectMatch[1]);
+    const body = await readJsonBody(req);
+    const reason = typeof body.reason === 'string' ? body.reason : undefined;
+    const rejected = await adminStore.rejectOrder(orderId, reason);
+    if (!rejected) {
+      sendJson(res, 404, { ok: false, message: 'ไม่พบออเดอร์หรือออเดอร์นี้ถูกจัดการไปแล้ว' });
+      return;
+    }
+    sendJson(res, 200, { ok: true, order: rejected });
     return;
   }
 
@@ -330,6 +427,10 @@ async function processApi(
       label: typeof body.label === 'string' ? body.label : undefined,
       note: typeof body.note === 'string' ? body.note : undefined,
       maxUses: body.maxUses !== undefined ? Number(body.maxUses) : 1,
+      durationDays:
+        body.durationDays !== undefined && body.durationDays !== null && body.durationDays !== ''
+          ? Number(body.durationDays)
+          : null,
       expiresInDays:
         body.expiresInDays !== undefined && body.expiresInDays !== null && body.expiresInDays !== ''
           ? Number(body.expiresInDays)
@@ -399,7 +500,8 @@ async function processApi(
     const result = await adminStore.addPrompt({
       game,
       text: typeof body.text === 'string' ? body.text : '',
-      promptType: body.promptType === 'truth' || body.promptType === 'dare' ? body.promptType : undefined,
+      promptType:
+        body.promptType === 'truth' || body.promptType === 'dare' ? body.promptType : undefined,
       level:
         body.level === 'chill' || body.level === 'party' || body.level === 'spicy'
           ? (body.level as HeatLevel)
@@ -425,7 +527,8 @@ async function processApi(
       const body = await readJsonBody(req);
       const updated = await adminStore.updatePrompt(id, {
         text: typeof body.text === 'string' ? body.text : undefined,
-        promptType: body.promptType === 'truth' || body.promptType === 'dare' ? body.promptType : undefined,
+        promptType:
+          body.promptType === 'truth' || body.promptType === 'dare' ? body.promptType : undefined,
         level:
           body.level === 'chill' || body.level === 'party' || body.level === 'spicy'
             ? (body.level as HeatLevel)
@@ -456,9 +559,15 @@ async function processApi(
   // PUT /api/admin/config
   if (pathname === '/api/admin/config' && method === 'PUT') {
     const body = await readJsonBody(req);
-    const updated = await adminStore.updateConfig(body as Partial<SiteConfig>);
+    const configPatch = (body.config ?? body) as Partial<SiteConfig>;
+    const secretsPatch = body.paymentSecrets as Partial<PaymentSecretsConfig> | undefined;
+    const updated = await adminStore.updateConfig(configPatch, secretsPatch);
     engine.syncConfigToRooms();
-    sendJson(res, 200, { ok: true, config: updated });
+    sendJson(res, 200, {
+      ok: true,
+      config: updated.config,
+      paymentSecrets: updated.paymentSecrets,
+    });
     return;
   }
 

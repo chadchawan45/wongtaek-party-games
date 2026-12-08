@@ -4,14 +4,22 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import {
+  DEFAULT_PAYMENT_SECRETS,
   DEFAULT_SITE_CONFIG,
+  DEFAULT_VIP_PLANS,
   type AdminPromptRecord,
   type ManagedPromptGame,
+  type PaymentSecretsConfig,
   type SiteConfig,
+  type SlipProviderMode,
   type VipCodeRecord,
+  type VipOrderRecord,
+  type VipPlanConfig,
+  type VipPlanId,
   type VipRedemptionLog,
 } from '../src/types/admin.ts';
 import type { HeatLevel, LikelyCategory, NeverCategory } from '../src/types/party.ts';
+import { verifyThaiPaymentSlip } from './slipVerifier.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -21,7 +29,10 @@ const STATE_KEY = 'admin_state_v1';
 
 interface PersistedAdminState {
   config: SiteConfig;
+  paymentSecrets: PaymentSecretsConfig;
   vipCodes: VipCodeRecord[];
+  orders: VipOrderRecord[];
+  usedSlipRefs: string[];
   prompts: AdminPromptRecord[];
   redemptions: VipRedemptionLog[];
 }
@@ -31,6 +42,21 @@ function createInitialConfig(): SiteConfig {
     ...DEFAULT_SITE_CONFIG,
     stripeVipUrl: process.env.VITE_STRIPE_VIP_URL ?? DEFAULT_SITE_CONFIG.stripeVipUrl,
     supportContact: process.env.VITE_SUPPORT_CONTACT ?? DEFAULT_SITE_CONFIG.supportContact,
+    walletPromptPayId: process.env.WALLET_PROMPTPAY_ID ?? DEFAULT_SITE_CONFIG.walletPromptPayId,
+    walletReceiverName: process.env.WALLET_RECEIVER_NAME ?? DEFAULT_SITE_CONFIG.walletReceiverName,
+    plans: DEFAULT_VIP_PLANS.map((p) => ({ ...p })),
+  };
+}
+
+function createInitialPaymentSecrets(): PaymentSecretsConfig {
+  const envProvider = (process.env.SLIP_PROVIDER ?? '').trim().toLowerCase();
+  const slipProvider: SlipProviderMode =
+    envProvider === 'easyslip' || envProvider === 'slipok' ? envProvider : 'manual';
+  return {
+    ...DEFAULT_PAYMENT_SECRETS,
+    slipProvider,
+    slipApiKey: process.env.SLIP_API_KEY?.trim() ?? '',
+    slipOkBranchId: process.env.SLIPOK_BRANCH_ID?.trim() ?? '',
   };
 }
 
@@ -48,6 +74,42 @@ function clampInt(val: unknown, fallback: number, min: number, max: number): num
   return Math.min(max, Math.max(min, Math.round(num)));
 }
 
+function sanitizePlans(incoming: unknown, fallback: VipPlanConfig[]): VipPlanConfig[] {
+  if (!Array.isArray(incoming) || incoming.length === 0) {
+    return fallback.map((p) => ({ ...p }));
+  }
+  const byId = new Map<string, Partial<VipPlanConfig>>();
+  for (const item of incoming) {
+    if (item && typeof item === 'object' && typeof (item as VipPlanConfig).id === 'string') {
+      byId.set((item as VipPlanConfig).id, item as Partial<VipPlanConfig>);
+    }
+  }
+  return DEFAULT_VIP_PLANS.map((def) => {
+    const existing = fallback.find((f) => f.id === def.id) ?? def;
+    const patch = byId.get(def.id);
+    if (!patch) return { ...existing };
+    return {
+      id: def.id,
+      name:
+        typeof patch.name === 'string' && patch.name.trim()
+          ? patch.name.trim().slice(0, 40)
+          : existing.name,
+      subtitle:
+        typeof patch.subtitle === 'string'
+          ? patch.subtitle.trim().slice(0, 80)
+          : existing.subtitle,
+      badge:
+        typeof patch.badge === 'string' ? patch.badge.trim().slice(0, 24) : existing.badge,
+      price: clampInt(patch.price, existing.price, 1, 99999),
+      durationDays:
+        def.id === 'lifetime'
+          ? null
+          : clampInt(patch.durationDays, existing.durationDays ?? 1, 1, 3650),
+      enabled: typeof patch.enabled === 'boolean' ? patch.enabled : existing.enabled,
+    };
+  });
+}
+
 export class AdminStore {
   private state: PersistedAdminState;
   private pool: pg.Pool | null = null;
@@ -59,7 +121,10 @@ export class AdminStore {
   constructor() {
     this.state = {
       config: createInitialConfig(),
+      paymentSecrets: createInitialPaymentSecrets(),
       vipCodes: [],
+      orders: [],
+      usedSlipRefs: [],
       prompts: [],
       redemptions: [],
     };
@@ -69,6 +134,15 @@ export class AdminStore {
 
   public get storageMode(): 'postgres' | 'file' {
     return this.mode;
+  }
+
+  public isAutoVerifyEnabled(): boolean {
+    const s = this.state.paymentSecrets;
+    if (s.slipProvider === 'easyslip') return Boolean(s.slipApiKey.trim());
+    if (s.slipProvider === 'slipok') {
+      return Boolean(s.slipApiKey.trim() && s.slipOkBranchId.trim());
+    }
+    return false;
   }
 
   public subscribe(listener: () => void): () => void {
@@ -160,13 +234,30 @@ export class AdminStore {
 
   private mergeLoadedState(parsed: Partial<PersistedAdminState>): void {
     if (parsed.config && typeof parsed.config === 'object') {
+      const defaults = createInitialConfig();
       this.state.config = {
-        ...createInitialConfig(),
+        ...defaults,
         ...parsed.config,
+        plans: sanitizePlans(parsed.config.plans, defaults.plans),
+      };
+    }
+    if (parsed.paymentSecrets && typeof parsed.paymentSecrets === 'object') {
+      this.state.paymentSecrets = {
+        ...createInitialPaymentSecrets(),
+        ...parsed.paymentSecrets,
       };
     }
     if (Array.isArray(parsed.vipCodes)) {
-      this.state.vipCodes = parsed.vipCodes;
+      this.state.vipCodes = parsed.vipCodes.map((c) => ({
+        ...c,
+        durationDays: c.durationDays ?? null,
+      }));
+    }
+    if (Array.isArray(parsed.orders)) {
+      this.state.orders = parsed.orders.slice(0, 150);
+    }
+    if (Array.isArray(parsed.usedSlipRefs)) {
+      this.state.usedSlipRefs = parsed.usedSlipRefs.slice(0, 2000);
     }
     if (Array.isArray(parsed.prompts)) {
       this.state.prompts = parsed.prompts;
@@ -183,11 +274,12 @@ export class AdminStore {
       if (!this.state.vipCodes.some((c) => c.code === code)) {
         this.state.vipCodes.push({
           code,
-          label: 'VIP วงแตก',
+          label: 'VIP วงแตก (ถาวร)',
           note: 'รหัสเริ่มต้นจากระบบ',
           maxUses: 0,
           usedCount: 0,
           active: true,
+          durationDays: null,
           expiresAt: null,
           createdAt: now,
           lastUsedAt: null,
@@ -231,7 +323,14 @@ export class AdminStore {
 
   // ==================== READS ====================
   public getConfig(): SiteConfig {
-    return { ...this.state.config };
+    return {
+      ...this.state.config,
+      plans: this.state.config.plans.map((p) => ({ ...p })),
+    };
+  }
+
+  public getPaymentSecrets(): PaymentSecretsConfig {
+    return { ...this.state.paymentSecrets };
   }
 
   public getPrompts(): AdminPromptRecord[] {
@@ -242,12 +341,24 @@ export class AdminStore {
     return [...this.state.vipCodes];
   }
 
+  public getOrders(): VipOrderRecord[] {
+    return [...this.state.orders];
+  }
+
+  public getOrderById(id: string): VipOrderRecord | null {
+    const found = this.state.orders.find((o) => o.id === id);
+    return found ? { ...found } : null;
+  }
+
   public getRedemptions(): VipRedemptionLog[] {
     return [...this.state.redemptions];
   }
 
-  // ==================== CONFIG ====================
-  public async updateConfig(patch: Partial<SiteConfig>): Promise<SiteConfig> {
+  // ==================== CONFIG & PAYMENT SECRETS ====================
+  public async updateConfig(
+    patch: Partial<SiteConfig>,
+    secretsPatch?: Partial<PaymentSecretsConfig>
+  ): Promise<{ config: SiteConfig; paymentSecrets: PaymentSecretsConfig }> {
     await this.ready();
     const cur = this.state.config;
     const freeQ = clampInt(patch.freeQuestionLimit, cur.freeQuestionLimit, 5, 100);
@@ -276,12 +387,53 @@ export class AdminStore {
         typeof patch.announcement === 'string'
           ? patch.announcement.trim().slice(0, 220)
           : cur.announcement,
+      walletPromptPayId:
+        typeof patch.walletPromptPayId === 'string'
+          ? patch.walletPromptPayId.trim().slice(0, 32)
+          : cur.walletPromptPayId,
+      walletReceiverName:
+        typeof patch.walletReceiverName === 'string'
+          ? patch.walletReceiverName.trim().slice(0, 80)
+          : cur.walletReceiverName,
+      walletLabel:
+        typeof patch.walletLabel === 'string' && patch.walletLabel.trim()
+          ? patch.walletLabel.trim().slice(0, 60)
+          : cur.walletLabel,
+      plans: patch.plans ? sanitizePlans(patch.plans, cur.plans) : cur.plans,
     };
+
+    if (secretsPatch && typeof secretsPatch === 'object') {
+      const curSec = this.state.paymentSecrets;
+      const provider =
+        secretsPatch.slipProvider === 'manual' ||
+        secretsPatch.slipProvider === 'easyslip' ||
+        secretsPatch.slipProvider === 'slipok'
+          ? secretsPatch.slipProvider
+          : curSec.slipProvider;
+      this.state.paymentSecrets = {
+        slipProvider: provider,
+        slipApiKey:
+          typeof secretsPatch.slipApiKey === 'string'
+            ? secretsPatch.slipApiKey.trim().slice(0, 200)
+            : curSec.slipApiKey,
+        slipOkBranchId:
+          typeof secretsPatch.slipOkBranchId === 'string'
+            ? secretsPatch.slipOkBranchId.trim().slice(0, 64)
+            : curSec.slipOkBranchId,
+        verifyReceiverName:
+          typeof secretsPatch.verifyReceiverName === 'boolean'
+            ? secretsPatch.verifyReceiverName
+            : curSec.verifyReceiverName,
+      };
+    }
 
     this.notifyListeners();
     this.schedulePersist();
     await this.writeQueue;
-    return this.getConfig();
+    return {
+      config: this.getConfig(),
+      paymentSecrets: this.getPaymentSecrets(),
+    };
   }
 
   // ==================== VIP CODES ====================
@@ -296,23 +448,28 @@ export class AdminStore {
     return out;
   }
 
+  private allocateUniqueCode(): string {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const candidate = this.generateRandomCode();
+      if (!this.state.vipCodes.some((c) => c.code === candidate)) {
+        return candidate;
+      }
+    }
+    return `WT-${Date.now().toString(36).toUpperCase()}`;
+  }
+
   public async createVipCode(input: {
     code?: string;
     label?: string;
     note?: string;
     maxUses?: number;
+    durationDays?: number | null;
     expiresInDays?: number | null;
   }): Promise<{ ok: boolean; record?: VipCodeRecord; message?: string }> {
     await this.ready();
     let code = (input.code ?? '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
     if (!code) {
-      for (let attempt = 0; attempt < 20; attempt++) {
-        const candidate = this.generateRandomCode();
-        if (!this.state.vipCodes.some((c) => c.code === candidate)) {
-          code = candidate;
-          break;
-        }
-      }
+      code = this.allocateUniqueCode();
     }
     if (code.length < 4 || code.length > 32) {
       return { ok: false, message: 'รหัสต้องมีความยาว 4–32 ตัวอักษร (A-Z, 0-9, -)' };
@@ -321,19 +478,27 @@ export class AdminStore {
       return { ok: false, message: `รหัส ${code} มีอยู่ในระบบแล้ว` };
     }
 
-    const days =
+    const durationDays =
+      input.durationDays !== null && input.durationDays !== undefined && Number(input.durationDays) > 0
+        ? Math.min(3650, Math.round(Number(input.durationDays)))
+        : null;
+
+    const expDays =
       input.expiresInDays !== null && input.expiresInDays !== undefined && Number(input.expiresInDays) > 0
         ? Math.min(3650, Math.round(Number(input.expiresInDays)))
         : null;
+
     const now = Date.now();
+    const defaultLabel = durationDays ? `VIP ${durationDays} วัน` : 'VIP ถาวร';
     const record: VipCodeRecord = {
       code,
-      label: (input.label ?? 'VIP วงแตก').trim().slice(0, 48) || 'VIP วงแตก',
+      label: (input.label ?? defaultLabel).trim().slice(0, 48) || defaultLabel,
       note: (input.note ?? '').trim().slice(0, 120),
       maxUses: clampInt(input.maxUses, 1, 0, 100000),
       usedCount: 0,
       active: true,
-      expiresAt: days ? new Date(now + days * 86400_000).toISOString() : null,
+      durationDays,
+      expiresAt: expDays ? new Date(now + expDays * 86400_000).toISOString() : null,
       createdAt: new Date(now).toISOString(),
       lastUsedAt: null,
     };
@@ -383,6 +548,8 @@ export class AdminStore {
   public async verifyAndRedeemVipCode(rawCode: string): Promise<{
     valid: boolean;
     label?: string;
+    durationDays?: number | null;
+    expiresAt?: string | null;
     message?: string;
   }> {
     await this.ready();
@@ -425,9 +592,193 @@ export class AdminStore {
 
     record.usedCount += 1;
     record.lastUsedAt = new Date().toISOString();
+
+    const grantedExpiresAt = record.durationDays
+      ? new Date(Date.now() + record.durationDays * 86400_000).toISOString()
+      : record.expiresAt;
+
     log(true);
     await this.writeQueue;
-    return { valid: true, label: record.label };
+    return {
+      valid: true,
+      label: record.label,
+      durationDays: record.durationDays,
+      expiresAt: grantedExpiresAt,
+    };
+  }
+
+  // ==================== VIP WALLET ORDERS ====================
+  private issueCodeForOrder(order: VipOrderRecord): { vipCode: string; vipExpiresAt: string | null } {
+    const code = this.allocateUniqueCode();
+    const now = Date.now();
+    const vipExpiresAt = order.durationDays
+      ? new Date(now + order.durationDays * 86400_000).toISOString()
+      : null;
+
+    const codeRec: VipCodeRecord = {
+      code,
+      label: order.planName,
+      note: `ออเดอร์ ${order.planName} (${order.amount}฿)${order.senderName ? ` · ${order.senderName}` : order.customerNote ? ` · ${order.customerNote}` : ''}`,
+      maxUses: 1,
+      usedCount: 1, // Auto-activated on buyer's phone upon approval
+      active: true,
+      durationDays: order.durationDays,
+      expiresAt: vipExpiresAt,
+      createdAt: new Date(now).toISOString(),
+      lastUsedAt: new Date(now).toISOString(),
+    };
+    this.state.vipCodes.unshift(codeRec);
+    this.state.redemptions.unshift({
+      id: `rd-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      code,
+      success: true,
+      reason: `ชำระเงิน ${order.amount}฿ (${order.verifyMode})`,
+      timestamp: new Date(now).toISOString(),
+    });
+    if (this.state.redemptions.length > 80) {
+      this.state.redemptions.length = 80;
+    }
+    return { vipCode: code, vipExpiresAt };
+  }
+
+  public async submitVipOrder(input: {
+    planId: VipPlanId;
+    slipDataUrl: string;
+    customerNote?: string;
+  }): Promise<{ ok: boolean; order?: VipOrderRecord; message?: string }> {
+    await this.ready();
+    const plan = this.state.config.plans.find((p) => p.id === input.planId && p.enabled);
+    if (!plan) {
+      return { ok: false, message: 'ไม่พบแพ็กเกจที่เลือก' };
+    }
+
+    const slip = input.slipDataUrl.trim();
+    if (!slip.startsWith('data:image/') || slip.length > 1_200_000) {
+      return { ok: false, message: 'กรุณาแนบรูปสลิปการโอนเงิน (JPG/PNG/WEBP ขนาดไม่เกิน 1MB)' };
+    }
+
+    const nowIso = new Date().toISOString();
+    const orderId = `ord-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    const customerNote = (input.customerNote ?? '').trim().slice(0, 80);
+
+    // Auto-verify via EasySlip / SlipOK if configured
+    if (this.isAutoVerifyEnabled()) {
+      const result = await verifyThaiPaymentSlip({
+        slipDataUrl: slip,
+        expectedAmount: plan.price,
+        expectedReceiverName: this.state.config.walletReceiverName,
+        secrets: this.state.paymentSecrets,
+      });
+
+      if (!result.ok || !result.transRef) {
+        return {
+          ok: false,
+          message: result.errorMessage ?? 'ตรวจสอบสลิปไม่ผ่าน กรุณาลองใหม่อีกครั้ง',
+        };
+      }
+
+      if (this.state.usedSlipRefs.includes(result.transRef)) {
+        return {
+          ok: false,
+          message: 'สลิปนี้ถูกใช้งานไปแล้ว ไม่สามารถใช้ซ้ำได้',
+        };
+      }
+
+      const order: VipOrderRecord = {
+        id: orderId,
+        planId: plan.id,
+        planName: plan.name,
+        amount: plan.price,
+        durationDays: plan.durationDays,
+        customerNote,
+        slipDataUrl: slip,
+        status: 'approved',
+        verifyMode: this.state.paymentSecrets.slipProvider,
+        transRef: result.transRef,
+        verifiedAmount: result.amount ?? plan.price,
+        senderName: result.senderName ?? null,
+        vipCode: null,
+        vipExpiresAt: null,
+        rejectReason: null,
+        createdAt: nowIso,
+        resolvedAt: nowIso,
+      };
+
+      const issued = this.issueCodeForOrder(order);
+      order.vipCode = issued.vipCode;
+      order.vipExpiresAt = issued.vipExpiresAt;
+
+      this.state.usedSlipRefs.unshift(result.transRef);
+      if (this.state.usedSlipRefs.length > 2000) {
+        this.state.usedSlipRefs.length = 2000;
+      }
+      this.state.orders.unshift(order);
+      if (this.state.orders.length > 150) {
+        this.state.orders.length = 150;
+      }
+      this.schedulePersist();
+      await this.writeQueue;
+      return { ok: true, order };
+    }
+
+    // Manual 1-click approval mode (ready immediately with zero third-party fees)
+    const pendingOrder: VipOrderRecord = {
+      id: orderId,
+      planId: plan.id,
+      planName: plan.name,
+      amount: plan.price,
+      durationDays: plan.durationDays,
+      customerNote,
+      slipDataUrl: slip,
+      status: 'pending',
+      verifyMode: 'manual',
+      transRef: null,
+      verifiedAmount: null,
+      senderName: null,
+      vipCode: null,
+      vipExpiresAt: null,
+      rejectReason: null,
+      createdAt: nowIso,
+      resolvedAt: null,
+    };
+
+    this.state.orders.unshift(pendingOrder);
+    if (this.state.orders.length > 150) {
+      this.state.orders.length = 150;
+    }
+    this.schedulePersist();
+    await this.writeQueue;
+    return { ok: true, order: pendingOrder };
+  }
+
+  public async approveOrder(orderId: string): Promise<VipOrderRecord | null> {
+    await this.ready();
+    const order = this.state.orders.find((o) => o.id === orderId);
+    if (!order || order.status !== 'pending') return null;
+
+    const issued = this.issueCodeForOrder(order);
+    order.status = 'approved';
+    order.vipCode = issued.vipCode;
+    order.vipExpiresAt = issued.vipExpiresAt;
+    order.resolvedAt = new Date().toISOString();
+
+    this.schedulePersist();
+    await this.writeQueue;
+    return { ...order };
+  }
+
+  public async rejectOrder(orderId: string, reason?: string): Promise<VipOrderRecord | null> {
+    await this.ready();
+    const order = this.state.orders.find((o) => o.id === orderId);
+    if (!order || order.status !== 'pending') return null;
+
+    order.status = 'rejected';
+    order.rejectReason = (reason ?? 'ไม่พบยอดโอนหรือสลิปไม่ถูกต้อง').trim().slice(0, 140);
+    order.resolvedAt = new Date().toISOString();
+
+    this.schedulePersist();
+    await this.writeQueue;
+    return { ...order };
   }
 
   // ==================== PROMPTS ====================
