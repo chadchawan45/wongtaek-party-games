@@ -875,6 +875,7 @@ export class RoomEngine {
       }
 
       case 'tod_add_custom': {
+        if (!room.state.isVip) return;
         const text = msg.text.trim().slice(0, 200);
         if (!text) return;
         room.todCustomPrompts.unshift({
@@ -937,6 +938,7 @@ export class RoomEngine {
       }
 
       case 'never_add_custom': {
+        if (!room.state.isVip) return;
         const raw = msg.text.trim().slice(0, 200);
         if (!raw) return;
         const text = raw.startsWith('ฉันไม่เคย') ? raw : `ฉันไม่เคย... ${raw}`;

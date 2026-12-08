@@ -11,7 +11,7 @@ import { RoomPenaltyBar } from './RoomPenaltyBar';
 
 export const RoomNeverHaveIEverGame: React.FC = () => {
   const { room, memberId, isHost, sendAction } = useRoom();
-  const { openVipModal } = useVip();
+  const { isVip, openVipModal } = useVip();
 
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [newText, setNewText] = useState('');
@@ -57,14 +57,19 @@ export const RoomNeverHaveIEverGame: React.FC = () => {
         <div className="nav-controls">
           <button
             type="button"
-            className="nav-pill icon-only"
-            aria-label="แอบเพิ่มประโยค"
+            className="nav-pill"
+            aria-label="แอบเพิ่มประโยคลงกอง (VIP)"
             onClick={() => {
               soundEngine.playTap();
+              if (!room.isVip && !isVip) {
+                openVipModal('ปลดล็อก VIP เพื่อแอบเพิ่มประโยคแฉเพื่อนลงกองได้ไม่จำกัด!');
+                return;
+              }
               setAddModalOpen(true);
             }}
           >
-            <Plus size={17} aria-hidden="true" />
+            <Plus size={16} aria-hidden="true" />
+            {!room.isVip && !isVip ? <Crown size={13} color="#ffd166" aria-hidden="true" /> : null}
           </button>
           {isHost ? (
             <button

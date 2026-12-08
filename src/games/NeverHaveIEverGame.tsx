@@ -136,14 +136,19 @@ export const NeverHaveIEverGame: React.FC<NeverHaveIEverGameProps> = () => {
         <div className="nav-controls">
           <button
             type="button"
-            className="nav-pill icon-only"
-            aria-label="เพิ่มประโยคเอง"
+            className="nav-pill"
+            aria-label="เพิ่มประโยคลงกอง (VIP)"
             onClick={() => {
               soundEngine.playTap();
+              if (!isVip) {
+                openVipModal('ปลดล็อก VIP เพื่อเพิ่มประโยค "ฉันไม่เคย..." ของวงคุณเองลงกองได้ไม่จำกัด!');
+                return;
+              }
               setAddModalOpen(true);
             }}
           >
-            <Plus size={17} aria-hidden="true" />
+            <Plus size={16} aria-hidden="true" />
+            {!isVip ? <Crown size={13} color="#ffd166" aria-hidden="true" /> : null}
           </button>
           <button
             type="button"

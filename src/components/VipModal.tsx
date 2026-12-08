@@ -6,6 +6,7 @@ import {
   ExternalLink,
   KeyRound,
   Layers,
+  PlusCircle,
   ShieldCheck,
   Users,
 } from 'lucide-react';
@@ -133,6 +134,10 @@ export const VipModal: React.FC = () => {
                 <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <Users size={15} color="#22d3ee" aria-hidden="true" />
                   <span>เพิ่มสมาชิกในวงและห้องออนไลน์ได้ <strong>สูงสุด 16 คน</strong> (ฟรี 5 คน)</span>
+                </li>
+                <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <PlusCircle size={15} color="#ff5c93" aria-hidden="true" />
+                  <span><strong>เพิ่มโจทย์ &amp; ประโยคลงกองเอง</strong> แอบยัดคำถามเฉพาะวงได้ไม่จำกัด</span>
                 </li>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <ShieldCheck size={15} color="#34d399" aria-hidden="true" />

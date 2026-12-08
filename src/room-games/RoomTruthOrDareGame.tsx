@@ -30,7 +30,7 @@ const HeatIcon: React.FC<{ level: HeatLevel; size?: number }> = ({ level, size =
 
 export const RoomTruthOrDareGame: React.FC = () => {
   const { room, memberId, isHost, sendAction } = useRoom();
-  const { openVipModal } = useVip();
+  const { isVip, openVipModal } = useVip();
 
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [newType, setNewType] = useState<'truth' | 'dare'>('dare');
@@ -99,14 +99,19 @@ export const RoomTruthOrDareGame: React.FC = () => {
           ) : null}
           <button
             type="button"
-            className="nav-pill icon-only"
-            aria-label="แอบเพิ่มโจทย์"
+            className="nav-pill"
+            aria-label="แอบเพิ่มโจทย์ลงกอง (VIP)"
             onClick={() => {
               soundEngine.playTap();
+              if (!room.isVip && !isVip) {
+                openVipModal('ปลดล็อก VIP เพื่อแอบยัดโจทย์ลงกองและเพิ่มเป็น 50 คำถามต่อรอบ!');
+                return;
+              }
               setAddModalOpen(true);
             }}
           >
-            <Plus size={17} aria-hidden="true" />
+            <Plus size={16} aria-hidden="true" />
+            {!room.isVip && !isVip ? <Crown size={13} color="#ffd166" aria-hidden="true" /> : null}
           </button>
         </div>
       </div>

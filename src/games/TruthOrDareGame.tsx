@@ -202,14 +202,19 @@ export const TruthOrDareGame: React.FC<TruthOrDareGameProps> = () => {
           </button>
           <button
             type="button"
-            className="nav-pill icon-only"
-            aria-label="เพิ่มคำถามเอง"
+            className="nav-pill"
+            aria-label="เพิ่มโจทย์ลงกอง (VIP)"
             onClick={() => {
               soundEngine.playTap();
+              if (!isVip) {
+                openVipModal('ปลดล็อก VIP เพื่อเพิ่มคำถามและคำท้าของวงคุณเองลงกองได้ไม่จำกัด!');
+                return;
+              }
               setAddModalOpen(true);
             }}
           >
-            <Plus size={17} aria-hidden="true" />
+            <Plus size={16} aria-hidden="true" />
+            {!isVip ? <Crown size={13} color="#ffd166" aria-hidden="true" /> : null}
           </button>
         </div>
       </div>
